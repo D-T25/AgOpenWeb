@@ -79,3 +79,11 @@ Motion/Look-ahead overlap and writes a field guide; it also reads optional
 See [CONTINUOUS-COMPARISON.md](CONTINUOUS-COMPARISON.md) for the bench-only
 continuous PI-D comparison, commands, fixed gains, matching design and limits.
 The production default and profiles remain on the legacy controller.
+
+## Windows continuous trial
+
+The normal application now has a saved Old / Continuous selector, offset
+component telemetry, simulator pull/noise intents and browser CSV capture.
+See [WINDOWS-CONTINUOUS-TRIAL.md](WINDOWS-CONTINUOUS-TRIAL.md). Run
+`continuous-app.cjs` with the same --head/--dotnet/--browser arguments as
+`browser.cjs` to test the real app in an isolated data directory.

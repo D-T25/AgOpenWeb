@@ -63,5 +63,7 @@ public interface IPipelineIntents
     /// </summary>
     void RequestPassiveGuidance(bool requested) { }
     void RequestToolGpsSimulation(bool enabled) { }
+    void RequestPassiveSimulationDraft(double meters) { }
+    void RequestPassiveSimulationNoise(double meters) { }
     PipelineIntentBatch Drain();
 }

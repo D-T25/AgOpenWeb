@@ -1,4 +1,4 @@
-// GNU GPL v3. Experimental, non-persisted harness opt-in; not the default controller.
+// GNU GPL v3. Experimental opt-in controller; legacy remains the default.
 namespace AgOpenWeb.Services.Passive;
 
 /// <summary>Continuous PI-D feedback with a retained draft bias, independent of curve feed-forward.</summary>

@@ -51,6 +51,17 @@ public class PassiveGuidanceTests
         Assert.That(result.Passive.Offset,Is.Zero);
     }
     [Test]
+    public void ProfileChoiceSelectsContinuousAndBreakdownMatchesTarget()
+    {
+        var svc=new TrackGuidanceService();TrackGuidanceOutput result=null!;
+        for(int i=0;i<100;i++){var input=Input(i*.1);input.Passive!.Settings.Continuous=true;result=svc.CalculateGuidance(input);}
+        var p=result.Passive;Assert.That(p.Controller,Is.EqualTo("Continuous"));
+        Assert.That(Math.Abs(p.DraftOffset),Is.GreaterThan(.01));Assert.That(Math.Abs(p.Offset),Is.GreaterThan(.01));
+        Assert.That(p.Reason,Does.Not.Contain("waiting"));
+        Assert.That(p.DraftOffset+p.TrackingOffset+p.CurveOffset,Is.EqualTo(p.TargetOffset).Within(1e-9));
+        Assert.That(Math.Abs(p.Offset),Is.LessThanOrEqualTo(1));
+    }
+    [Test]
     public void OffModeDoesNotAlterExistingSteering()
     {
         var a=Input(enabled:false);a.PivotPosition=new Vec3(0.3,10,0);
@@ -120,11 +131,11 @@ public class PassiveGuidanceTests
     {
         var dir=Path.Combine(Path.GetTempPath(),"passive-"+Guid.NewGuid().ToString("N",CultureInfo.InvariantCulture));Directory.CreateDirectory(dir);
         try {
-            var src=new ConfigurationStore();src.Tool.Passive=new(){Enabled=true,Interval=4.7,CurveResponse=133,UseGeometry=true,HeadingOffset=5};
+            var src=new ConfigurationStore();src.Tool.Passive=new(){Enabled=true,Continuous=true,Interval=4.7,CurveResponse=133,UseGeometry=true,HeadingOffset=5};
             ToolProfileJsonService.Save(dir,"tool",src);var dst=new ConfigurationStore();Assert.That(ToolProfileJsonService.Load(dir,"tool",dst),Is.True);
-            Assert.Multiple(()=>{Assert.That(dst.Tool.Passive.Enabled,Is.True);Assert.That(dst.Tool.Passive.Interval,Is.EqualTo(4.7));Assert.That(dst.Tool.Passive.CurveResponse,Is.EqualTo(133));});
+            Assert.Multiple(()=>{Assert.That(dst.Tool.Passive.Enabled,Is.True);Assert.That(dst.Tool.Passive.Continuous,Is.True);Assert.That(dst.Tool.Passive.Interval,Is.EqualTo(4.7));Assert.That(dst.Tool.Passive.CurveResponse,Is.EqualTo(133));});
             var path=Path.Combine(dir,"tool.json");var json=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;json["tool"]!.AsObject().Remove("passive");File.WriteAllText(path,json.ToJsonString());
-            Assert.That(ToolProfileJsonService.Load(dir,"tool",dst),Is.True);Assert.That(dst.Tool.Passive.Enabled,Is.False);
+            Assert.That(ToolProfileJsonService.Load(dir,"tool",dst),Is.True);Assert.That(dst.Tool.Passive.Enabled,Is.False);Assert.That(dst.Tool.Passive.Continuous,Is.False);
         } finally {Directory.Delete(dir,true);}
     }
     [Test]

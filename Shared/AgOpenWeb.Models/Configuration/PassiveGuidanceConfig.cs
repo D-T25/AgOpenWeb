@@ -3,6 +3,7 @@ namespace AgOpenWeb.Models.Configuration;
 public sealed class PassiveGuidanceConfig
 {
     public bool Enabled { get; set; }
+    public bool Continuous { get; set; }
     public double Tracking { get; set; } = 100;
     public double Heading { get; set; } = 100;
     public double Acquire { get; set; } = 100;

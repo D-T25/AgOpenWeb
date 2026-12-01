@@ -23,6 +23,8 @@ public readonly record struct PipelineIntentBatch
     /// </summary>
     public bool? PassiveRequested { get; init; }
     public bool? ToolGpsSimulation { get; init; }
+    public double? PassiveSimulationDraft { get; init; }
+    public double? PassiveSimulationNoise { get; init; }
     public bool ClearYouTurn { get; init; }
 
     /// <summary>

@@ -17,14 +17,15 @@ public sealed class PassiveGuidanceService
     {
         var r=input.Passive;if(r==null){Reset();return new();}
         var s=r.Settings;var fix=r.Fix;
+        bool useContinuous=r.ExperimentalContinuous||s.Continuous;
         if(new[]{s.Tracking,s.Heading,s.Acquire,s.CurveResponse,s.Interval,s.Strength,s.StraightLimit,s.CurveLimit,s.LookAhead,s.AntennaHeight,s.AntennaOffset,s.AntennaToWorkingPoint,s.HeadingOffset,s.RollZero}.Any(v=>!double.IsFinite(v)))
         {Reset();return new(r.Requested,false,Reason:"Check passive settings");}
         var geometry=new CPassiveGeometry {Trailing=r.Trailing,TowBetween=r.TowBetween,Front=r.Front,
             Articulated=r.Articulated,Hitch=r.Hitch,Drawbar=r.Drawbar,TankDrawbar=r.TankDrawbar,WorkingBar=r.WorkingBar,Width=r.Width};
-        string key=r.Context+"|"+geometry.Signature+(r.ExperimentalContinuous?"|continuous":"|legacy");
+        string key=r.Context+"|"+geometry.Signature+(useContinuous?"|continuous":"|legacy");
         if(context!=key){Reset();context=key;}
         string? blocked=!s.Enabled?"Disabled":!r.Requested?"Tool guidance off":!input.IsAutoSteerOn?"Tractor steering off":input.IsYouTurnTriggered?"U-turn":input.UseStanley?"Requires Pure Pursuit":
-            r.ExperimentalContinuous&&input.IsReverse?"Continuous prototype requires forward travel":!r.HasLocalPlane?"Waiting for field coordinates":fix==null?(r.InputError.Length>0?r.InputError:"Waiting for implement GPS on port 19999"):
+            useContinuous&&input.IsReverse?"Continuous prototype requires forward travel":!r.HasLocalPlane?"Waiting for field coordinates":fix==null?(r.InputError.Length>0?r.InputError:"Waiting for implement GPS on port 19999"):
             !CToolHeadingResolver.Fresh(r.Now,fix.ReceivedUtc,1.5)||fix.FixQuality<=0?"Implement GPS invalid or stale":
             Math.Abs(input.AvgSpeed)<2?"Below 2 km/h":s.UseGeometry&&geometry.Problem!=null?geometry.Problem:null;
         if(blocked!=null){Reset();return new(r.Requested,false,Reason:blocked);}
@@ -62,14 +63,14 @@ public sealed class PassiveGuidanceService
         double preview=CPassiveCurve.Curvature(points,tractor.Index,input.Track.IsClosed,true,
             tractor.Station+(input.IsHeadingSameWay!=input.IsReverse?1:-1)*Math.Clamp(geometry.Length*0.5+Math.Abs(input.AvgSpeed)/3.6,2,15),2);
         double limit=CPassiveCurve.Limit(s.StraightLimit,s.CurveLimit,Math.Max(Math.Abs(toolCurve),Math.Max(Math.Abs(local),Math.Abs(preview))));
-        double correction=r.ExperimentalContinuous?0:controller.Update(r.Now,tool.Error,s.LookAhead,s.Interval,
+        double correction=useContinuous?0:controller.Update(r.Now,tool.Error,s.LookAhead,s.Interval,
             s.Tracking,s.Heading,s.Acquire,s.Strength,limit,s.EarlyRetry);
         // AgOpenWeb has no legacy curve gain: unchecked geometry means feedback-only.
         double curve=s.UseGeometry?geometry.Offset(0.5*local+0.5*preview)*Math.Clamp(s.CurveResponse,0,300)/100:0;
         if(!double.IsFinite(curve))curve=0;
         double dt=Math.Clamp((r.Now-last).TotalSeconds,0,0.5);last=r.Now;
         curveAverage+=(Math.Clamp(curve,-limit,limit)-curveAverage)*dt/(0.4+dt);
-        correction=r.ExperimentalContinuous
+        correction=useContinuous
             ?continuous.Update(r.Now,tool.Error,
                 Math.Clamp((Math.Abs(r.Drawbar)+Math.Abs(r.WorkingBar))/Math.Max(.5,Math.Abs(input.AvgSpeed)/3.6),1,12),
                 s.Tracking,s.Heading,curveAverage,limit)
@@ -80,7 +81,8 @@ public sealed class PassiveGuidanceService
         double goalHeading=goal.Index>=0?goal.Heading:tractor.Heading;
         output.GoalPoint=new Vec2(output.GoalPoint.Easting+Math.Cos(goalHeading)*applied,
             output.GoalPoint.Northing-Math.Sin(goalHeading)*applied);
-        return new(r.Requested,true,error,applied,heading.Source,Math.Abs(correction+curveAverage)>=limit-1e-6?"Offset limit reached":r.ExperimentalContinuous?continuous.Reason:controller.CorrectionReason,east,north,true);
+        return new(r.Requested,true,error,applied,heading.Source,Math.Abs(correction+curveAverage)>=limit-1e-6?"Offset limit reached":useContinuous?continuous.Reason:controller.CorrectionReason,east,north,true,Controller:useContinuous?"Continuous":"Old",
+            DraftOffset:useContinuous?continuous.Bias:0,TrackingOffset:correction-(useContinuous?continuous.Bias:0),CurveOffset:curveAverage,TargetOffset:target,FixUtc:f.ReceivedUtc);
     }
     private static (int Index,double Error,double Heading,double Station) Project(IList<Vec3> p,double e,double n,bool closed)
     {

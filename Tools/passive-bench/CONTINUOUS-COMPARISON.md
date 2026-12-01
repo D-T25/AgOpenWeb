@@ -1,8 +1,9 @@
 # Experimental continuous passive controller comparison
 
 The experiment is opt-in through `PassiveGuidanceInput.ExperimentalContinuous`.
-No UI command, saved profile, firmware or default is changed. Legacy guidance
-remains the normal path. All gates, geometry, antenna transform, curve offset,
+The initial comparison used only that bench flag. The Windows trial now also
+exposes `PassiveGuidanceConfig.Continuous` through the tool-profile Controller selector.
+Legacy guidance remains the default; firmware is unchanged. All gates, geometry, antenna transform, curve offset,
 Pure Pursuit and final offset slew remain shared. Experimental reverse travel
 is blocked; legacy reverse behaviour is unchanged. No U-turn/calibration work.
 

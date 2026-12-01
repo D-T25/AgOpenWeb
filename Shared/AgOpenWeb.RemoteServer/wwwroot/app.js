@@ -6266,12 +6266,55 @@ function skFrame() {
 }
 skFrame();
 
+// Telemetry capture only: all steering and simulator dynamics remain on the host.
+let passiveLogging = false, passiveLogRows = [];
+const passiveLogHeader = ['utc', 'fix_utc', 'controller', 'simulated', 'requested', 'engaged', 'tool_error_m', 'applied_offset_m', 'draft_bias_m', 'tracking_correction_m', 'curve_offset_m', 'target_offset_m', 'tool_e_m', 'tool_n_m', 'heading_source', 'reason', 'sim_pull_m', 'sim_noise_m'];
+const passiveController = document.getElementById('passive-controller');
+passiveController.addEventListener('change', () => { if (iHoldControl) cfgSend('passive.continuous', passiveController.value); });
+const passiveDraft = document.getElementById('passive-sim-draft');
+passiveDraft.addEventListener('input', () => { document.getElementById('passive-sim-draft-value').textContent = passiveDraft.value + ' cm'; });
+passiveDraft.addEventListener('change', () => { if (iHoldControl) transport.send('passive.simDraft|' + Number(passiveDraft.value) / 100); });
+document.getElementById('passive-sim-noise').addEventListener('change', e => { const v = Number(e.target.value); if (iHoldControl && Number.isFinite(v)) transport.send('passive.simNoise|' + v / 100); });
+document.getElementById('passive-sim-reverse').addEventListener('click', () => { if (iHoldControl) transport.send('passive.simDraft|' + -(tick && tick.passive && tick.passive.simulatorDraftM || 0)); });
+document.getElementById('passive-sim-clear').addEventListener('click', () => { if (iHoldControl) transport.send('passive.simDraft|0'); });
+document.getElementById('passive-log-toggle').addEventListener('click', () => { if (!passiveLogging) passiveLogRows = []; passiveLogging = !passiveLogging; updatePassiveLogUi(); });
+function updatePassiveLogUi() {
+  document.getElementById('passive-log-toggle').textContent = passiveLogging ? tr('Stop passive log') : tr('Start passive log');
+  document.getElementById('passive-log-download').disabled = !passiveLogRows.length;
+  document.getElementById('passive-log-count').textContent = tr('{count} samples', { count: passiveLogRows.length });
+}
+document.getElementById('passive-log-download').addEventListener('click', () => {
+  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = [passiveLogHeader, ...passiveLogRows].map(row => row.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'AgOpenWeb-passive-' + new Date().toISOString().replace(/[:.]/g, '-') + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
 // Backend-owned passive steering. Neither section state nor browser geometry enters this flow.
 document.getElementById('sim-tool-gps').addEventListener('pointerdown', e => {
   e.stopPropagation(); transport.send('passive.simulator|' + (tick && tick.passive && tick.passive.simulatedGps ? '0' : '1'));
 });
 function renderPassive(t) {
   const p = t && t.passive || {}, enabled = config && config.passive && config.passive.enabled;
+  const continuous = !!(config && config.passive && config.passive.continuous);
+  if (document.activeElement !== passiveController) passiveController.value = continuous ? '1' : '0';
+  passiveController.disabled = !iHoldControl;
+  for (const key of ['acquire', 'interval', 'lookAhead', 'earlyRetry'])
+    for (const el of document.querySelectorAll('#tc-passive [data-key="passive.' + key + '"]')) el.disabled = !iHoldControl || continuous;
+  document.getElementById('passive-controller-help').textContent = continuous
+    ? tr('Continuous: retains draft bias and corrects without a timed hold. Acquire, interval, look-ahead and early retry are inactive. Forward travel only.')
+    : tr('Old: timed corrections with early retry and approach release.');
+  document.getElementById('passive-breakdown').textContent = tr('Draft offset {draft} cm · Tracking correction {tracking} cm · Curve offset {curve} cm · Target {target} cm', {
+    draft: ((p.draftOffset || 0) * 100).toFixed(1), tracking: ((p.trackingOffset || 0) * 100).toFixed(1), curve: ((p.curveOffset || 0) * 100).toFixed(1), target: ((p.targetOffset || 0) * 100).toFixed(1) });
+  document.getElementById('passive-sim-controls').disabled = !iHoldControl || !(statusBar && statusBar.simEnabled) || !p.simulatedGps;
+  if (document.activeElement !== passiveDraft) { passiveDraft.value = (p.simulatorDraftM || 0) * 100; document.getElementById('passive-sim-draft-value').textContent = Number(passiveDraft.value).toFixed(0) + ' cm'; }
+  const noiseInput = document.getElementById('passive-sim-noise');
+  if (document.activeElement !== noiseInput) noiseInput.value = ((p.simulatorNoiseM == null ? .015 : p.simulatorNoiseM) * 100).toFixed(1);
+  if (passiveLogging) {
+    passiveLogRows.push([new Date().toISOString(), p.fixUtc, p.controller, p.simulatedGps, p.requested, p.engaged, p.toolError, p.offset, p.draftOffset, p.trackingOffset, p.curveOffset, p.targetOffset, p.toolEast, p.toolNorth, p.headingSource, p.reason, p.simulatorDraftM, p.simulatorNoiseM]);
+    if (passiveLogRows.length >= 18000) passiveLogging = false;
+    updatePassiveLogUi();
+  }
   const toolGps = document.getElementById('sim-tool-gps');
   toolGps.classList.toggle('on', !!p.simulatedGps);
   toolGps.disabled = !iHoldControl || !(statusBar && statusBar.simEnabled);

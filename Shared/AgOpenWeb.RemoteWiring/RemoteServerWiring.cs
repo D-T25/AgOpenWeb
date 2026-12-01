@@ -99,6 +99,15 @@ public static partial class RemoteServerWiring
                                         && vm.ToggleSectionCommand?.CanExecute(si) == true)
                                         vm.ToggleSectionCommand.Execute(si);
                                     return;
+                                case "passive.simDraft":
+                                case "passive.simNoise":
+                                    if(double.TryParse(arg,System.Globalization.NumberStyles.Float,inv,out var simValue)&&double.IsFinite(simValue))
+                                    {
+                                        var simIntents=services.GetRequiredService<AgOpenWeb.Models.Pipeline.IPipelineIntents>();
+                                        if(cmd=="passive.simDraft")simIntents.RequestPassiveSimulationDraft(simValue);
+                                        else simIntents.RequestPassiveSimulationNoise(simValue);
+                                    }
+                                    return;
                                 case "passive.simulator":
                                     services.GetRequiredService<AgOpenWeb.Models.Pipeline.IPipelineIntents>().RequestToolGpsSimulation(arg=="1");
                                     return;

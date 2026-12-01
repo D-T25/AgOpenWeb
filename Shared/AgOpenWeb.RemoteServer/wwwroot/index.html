@@ -1569,6 +1569,17 @@
       <div class="cfg-grid passive-toggle"><label>Enable passive mode</label><button class="cfg-tgl" data-key="passive.enabled">Off</button></div>
       <button id="passive-arm" class="ln-savebtn rn-gated" data-cmd="passive.set">Passive off</button>
       <p id="passive-telemetry">Waiting for implement GPS</p>
+      <div class="cfg-grid"><label for="passive-controller">Controller</label><select id="passive-controller"><option value="0">Old (timed corrections)</option><option value="1">Continuous (experimental)</option></select></div>
+      <p id="passive-controller-help">Choose a controller to compare. Continuous is experimental and supports forward travel only.</p>
+      <p id="passive-breakdown">Draft offset 0 cm · Tracking correction 0 cm · Curve offset 0 cm</p>
+      <fieldset id="passive-sim-controls"><legend>Simulator side pull</legend>
+        <p>Requires simulator and Tool GPS. This adds a simplified delayed side pull to the simulated tool, not a field-calibrated soil model.</p>
+        <label for="passive-sim-draft">Side pull (cm; positive = tool right)</label><input id="passive-sim-draft" type="range" min="-200" max="200" step="5" value="0"><output id="passive-sim-draft-value">0 cm</output>
+        <button id="passive-sim-reverse" type="button">Reverse pull</button><button id="passive-sim-clear" type="button">Clear pull</button>
+        <div><label for="passive-sim-noise">Tool GPS noise (cm)</label><input id="passive-sim-noise" type="number" min="0" max="5" step="0.5" value="1.5"></div>
+      </fieldset>
+      <div><button id="passive-log-toggle" type="button">Start passive log</button><button id="passive-log-download" type="button" disabled>Download CSV</button><span id="passive-log-count">0 samples</span></div>
+      <p>Logging records received telemetry while this page is open, up to 18,000 samples. Download it before closing. Use Save tool profile to keep the controller choice.</p>
       <div class="cfg-grid">
         <label>Tracking Sensitivity</label><div class="as-valrow"><input class="cfg-slider" data-key="passive.tracking" data-fmt="f0" type="range" min="50" max="200" step="1"><input class="cfg-num" data-key="passive.tracking" type="number" min="50" max="200" step="1"></div>
         <label title="Damping based on measured implement movement toward or away from the guidance line">Motion Sensitivity</label><div class="as-valrow"><input class="cfg-slider" data-key="passive.heading" data-fmt="f0" type="range" min="50" max="200" step="1"><input class="cfg-num" data-key="passive.heading" type="number" min="50" max="200" step="1"></div>

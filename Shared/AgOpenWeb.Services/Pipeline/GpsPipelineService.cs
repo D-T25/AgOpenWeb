@@ -172,6 +172,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private Models.Track.TrackGuidanceState? _trackGuidanceState;
     private bool _passiveRequested;
     private bool _toolGpsSimulation;
+    private readonly AgOpenWeb.Services.Passive.PassiveToolSimulation _passiveSimulation=new();
     private Models.Track.PassiveGuidanceInput? _passiveInput;
     // Previous along-track travel direction; a change forces a global nearest
     // re-acquire so a stranded local index can recover (#422).
@@ -516,7 +517,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // empty state). Snap applies to HowManyPathsAway before the display-
         // track computation so this cycle's visuals reflect the new pass.
         var intents = _intents.Drain();
-        if(intents.ToolGpsSimulation is bool simulateToolGps) _toolGpsSimulation=simulateToolGps;
+        if(intents.ToolGpsSimulation is bool simulateToolGps){_toolGpsSimulation=simulateToolGps;_passiveSimulation.Reset();}
+        if(intents.PassiveSimulationDraft is double simDraft)_passiveSimulation.DraftM=simDraft;
+        if(intents.PassiveSimulationNoise is double simNoise)_passiveSimulation.NoiseM=simNoise;
         if(intents.PassiveRequested is bool passiveRequested) _passiveRequested=passiveRequested;
         if (intents.ClearYouTurn)
             YouTurnStateMachine.ClearState(_youTurn);
@@ -978,6 +981,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if(!simulatorEnabled || data.SentenceType!=AgOpenWeb.Models.GpsSentenceType.Simulator) _toolGpsSimulation=false;
         bool simulatedToolGps=_toolGpsSimulation && simulatorEnabled && data.SentenceType==AgOpenWeb.Models.GpsSentenceType.Simulator;
         double toolEast=toolCoord.Easting+driftE, toolNorth=toolCoord.Northing+driftN;
+        if(!simulatedToolGps)_passiveSimulation.Reset();
         if(simulatedToolGps)
         {
             toolFix=null;
@@ -986,11 +990,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             {
                 // Reverse the antenna-to-working-point transform. The independent
                 // trailed-tool model supplies the working bar, never the guidance line.
-                var antenna=AgOpenWeb.Services.Passive.ToolGpsSimulator.AntennaPosition(toolPos.Easting,toolPos.Northing,toolHeading,toolConfig.Passive);
-                toolEast=antenna.East; toolNorth=antenna.North;
-                var now=DateTime.UtcNow;
-                double body=toolHeading*180.0/Math.PI;
-                toolFix=new(now,0,0,4,pos.Speed,body-toolConfig.Passive.HeadingOffset,double.NaN,double.NaN,now,toolConfig.Passive.InvertRoll?-toolConfig.Passive.RollZero:toolConfig.Passive.RollZero);
+                var simulated=_passiveSimulation.Update(DateTime.UtcNow,toolPos.Easting,toolPos.Northing,toolHeading,pos.Speed,
+                    toolConfig.TrailingHitchLength+Math.Abs(toolConfig.TrailingToolToPivotLength),toolConfig.Passive);
+                toolEast=simulated.East;toolNorth=simulated.North;toolFix=simulated.Fix;
             }
         }
         _passiveInput=new Models.Track.PassiveGuidanceInput {
@@ -1395,7 +1397,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 justCompleted: youTurnCompleted || (youTurnTickEffects?.TurnCompleted ?? false)),
             Guidance = BuildGuidanceSnapshot(
                 _guidanceWorking, displayTrack, baseTrack, hasGuidance,
-                diagPathAnchorA, diagPathAnchorB, diagTurnPathCount, diagAntiTangentGuardFired) with { Passive = _guidanceWorking.Passive with { SimulatedGps = simulatedToolGps } },
+                diagPathAnchorA, diagPathAnchorB, diagTurnPathCount, diagAntiTangentGuardFired) with { Passive = _guidanceWorking.Passive with { SimulatedGps = simulatedToolGps,Controller=toolConfig.Passive.Continuous?"Continuous":"Old",SimulatorDraftM=_passiveSimulation.DraftM,SimulatorNoiseM=_passiveSimulation.NoiseM } },
 
             // Sections
             SectionStates = secStatesArr,

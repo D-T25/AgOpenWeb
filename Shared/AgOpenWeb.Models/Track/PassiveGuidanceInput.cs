@@ -7,7 +7,7 @@ public sealed class PassiveGuidanceInput
     public PassiveGuidanceConfig Settings { get; init; } = new();
     public DateTime Now { get; init; }
     public bool Requested { get; init; }
-    // Bench-only opt-in: no persisted profile or browser command enables this experiment.
+    // Harness override; the application selects the controller through the tool profile.
     public bool ExperimentalContinuous { get; init; }
     public ImplementGpsFix? Fix { get; init; }
     public double ToolEast { get; init; }

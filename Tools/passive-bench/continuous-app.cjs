@@ -1,0 +1,46 @@
+// GNU GPL v3. Isolated real backend + browser UI acceptance test for the continuous Windows trial.
+const {chromium}=require('playwright'),{spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,all)=>{if(v.startsWith('--'))a.push([v.slice(2),all[i+1]]);return a},[]));
+if(!args.head||!args.browser)throw Error('Use --head DLL --dotnet DOTNET --browser CHROMIUM --output DIRECTORY [--demo-output DIRECTORY]');
+const output=path.resolve(args.output||'continuous-app-results');fs.mkdirSync(output,{recursive:true});
+const data=fs.mkdtempSync(path.join(os.tmpdir(),'agopenweb-continuous-app-')),checks=[],errors=[];
+const delay=ms=>new Promise(r=>setTimeout(r,ms));let host,browser,log;
+async function open(){try{await fetch('http://127.0.0.1:5174',{signal:AbortSignal.timeout(800)});return true}catch{return false}}
+async function check(name,fn){try{const detail=await fn();checks.push({name,pass:true,detail:detail||''});console.log('PASS',name)}catch(e){checks.push({name,pass:false,detail:e.message});throw e}}
+(async()=>{
+ if(await open())throw Error('Port 5174 already occupied. No commands sent.');
+ log=fs.openSync(path.join(output,'host.log'),'w');host=spawn(args.dotnet||'dotnet',[path.resolve(args.head),'--headless'],{env:{...process.env,AGOPENWEB_DATA:data},stdio:['ignore',log,log]});
+ const start=Date.now();while(!await open()){if(Date.now()-start>40000||host.exitCode!==null)throw Error('Host failed to start');await delay(150)}
+ browser=await chromium.launch({executablePath:args.browser,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:5174');await page.waitForFunction(()=>typeof tick!=='undefined'&&tick&&typeof statusBar!=='undefined'&&statusBar&&iHoldControl,{timeout:30000});
+ const send=async cmd=>{await page.evaluate(cmd=>transport.send(cmd),cmd);await delay(350)};
+ const wait=async fn=>{try{return await page.waitForFunction(fn,{},{timeout:25000})}catch(e){throw Error(e.message+'\nSTATE '+JSON.stringify(await page.evaluate(()=>({p:tick.passive,op:tick.op,hold:iHoldControl,sim:statusBar.simEnabled,config:config.passive}))))}};
+ const show=()=>page.evaluate(()=>{lnOpen('toolcfg');for(const b of document.querySelectorAll('#toolcfg .cfg-body'))b.hidden=b.id!=='tc-passive'});
+ await check('Legacy remains default and simulator pull starts clear',async()=>{const c=await page.evaluate(()=>({continuous:config.passive.continuous,p:tick.passive}));if(c.continuous||c.p.simulatorDraftM!==0)throw Error(JSON.stringify(c))});
+ await send('profile.new|vehicle\tContinuous demo tractor');await send('profile.new|tool\tContinuous demo tool');await send('profile.load|Continuous demo tractor\tContinuous demo tool');
+ if(!await page.evaluate(()=>statusBar.simEnabled))await send('sim.toggleEnable');
+ if(!await page.evaluate(()=>statusBar.simPanelVisible))await send('sim.togglePanel');
+ await send('field.new|Continuous trial demo');
+ for(const command of ['config.set|tool.type:trailing','config.set|tool.trailingHitchLength:8','config.set|tool.trailingToolToPivotLength:1.5','passive.config|passive.antennaToWorkingPoint:1.5','passive.config|passive.useGeometry:1','passive.config|passive.enabled:1'])await send(command);
+ await send('passive.simulator|1');for(let i=0;i<12;i++)await send('sim.speedUp');await send('track.aPlus');await show();
+ await check('Controller selector enables the actual continuous backend',async()=>{await page.selectOption('#passive-controller','1');await wait(()=>config.passive.continuous);await send('autosteer.toggle');await send('passive.set|1');await wait(()=>tick.passive.engaged&&tick.passive.controller==='Continuous');return JSON.stringify(await page.evaluate(()=>tick.passive))});
+ await check('Unused hold controls are disabled in continuous mode',async()=>{for(const key of ['interval','acquire','lookAhead','earlyRetry'])for(const el of await page.locator('#tc-passive [data-key="passive.'+key+'"]').all())if(!await el.isDisabled())throw Error(key+' still enabled')});
+ await check('Side pull causes continuous correction and retained bias telemetry',async()=>{await page.locator('#passive-sim-draft').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('change',{bubbles:true}))});await wait(()=>tick.passive.simulatorDraftM===.5&&tick.passive.engaged&&Math.abs(tick.passive.offset)>.02&&Math.abs(tick.passive.draftOffset)>.005);const p=await page.evaluate(()=>tick.passive);if(Math.abs(p.draftOffset+p.trackingOffset+p.curveOffset-p.targetOffset)>1e-6)throw Error('Breakdown does not sum to target');return JSON.stringify(p)});
+ await check('Pull reverses through UI and noise setting reaches host',async()=>{await page.locator('#passive-sim-reverse').click();await wait(()=>tick.passive.simulatorDraftM===-.5);await page.locator('#passive-sim-noise').fill('3');await page.locator('#passive-sim-noise').dispatchEvent('change');await wait(()=>Math.abs(tick.passive.simulatorNoiseM-.03)<1e-6)});
+ await check('Downloaded CSV records controller and offset components',async()=>{await page.locator('#passive-log-toggle').click();await delay(1500);await page.locator('#passive-log-toggle').click();const event=page.waitForEvent('download');await page.locator('#passive-log-download').click();const dl=await event;const file=path.join(output,'passive-ui.csv');await dl.saveAs(file);const rows=fs.readFileSync(file,'utf8').trim().split(/\r?\n/);if(rows.length<5||!rows[0].includes('draft_bias_m')||!rows.slice(1).some(r=>r.includes('Continuous')))throw Error('Missing telemetry rows');return (rows.length-1)+' samples'});
+ await check('Sections do not turn continuous guidance off',async()=>{for(const cmd of ['section.master','section.master','section.manual','section.manual']){await send(cmd);if(!await page.evaluate(()=>tick.passive.requested&&tick.passive.engaged&&iHoldControl))throw Error('Disengaged during '+cmd)}});
+ await check('Selecting Old resets continuous bias and restores hold controls',async()=>{await page.selectOption('#passive-controller','0');await wait(()=>!config.passive.continuous&&tick.passive.controller==='Old'&&tick.passive.draftOffset===0);if(await page.locator('#tc-passive .cfg-num[data-key="passive.interval"]').isDisabled())throw Error('Hold still disabled')});
+ await check('Tool profile saves the continuous selector',async()=>{await page.selectOption('#passive-controller','1');await wait(()=>config.passive.continuous);await send('profile.save');const root=path.join(data,'AgOpenWeb','Tools');const files=fs.readdirSync(root).filter(n=>n.endsWith('.json'));if(!files.some(n=>{const doc=JSON.parse(fs.readFileSync(path.join(root,n),'utf8'));return doc.tool?.passive?.continuous===true}))throw Error('Continuous flag not saved in tool profile')});
+ await check('Observer cannot change controller or simulated pull',async()=>{const observer=await browser.newPage();await observer.goto('http://127.0.0.1:5174');await observer.waitForFunction(()=>typeof tick!=='undefined'&&tick);await observer.evaluate(()=>{transport.send('passive.config|passive.continuous:0');transport.send('passive.simDraft|2')});await delay(700);await observer.close();if(!await page.evaluate(()=>config.passive.continuous&&tick.passive.simulatorDraftM===-.5))throw Error('Observer changed mode/pull')});
+ await check('Tool GPS off gates correction and disables pull controls',async()=>{await send('passive.simulator|0');await wait(()=>!tick.passive.engaged&&!tick.passive.simulatedGps&&tick.passive.offset===0);if(!await page.locator('#passive-sim-draft').isDisabled())throw Error('Simulation controls active without Tool GPS')});
+ await check('New controls remain accessible in a narrow panel',async()=>{await page.setViewportSize({width:800,height:900});await show();for(const id of ['passive-controller','passive-sim-controls','passive-log-toggle'])if(!await page.locator('#'+id).isVisible())throw Error(id+' not visible')});
+ // Export demo setup only, with no requested guidance or active autosteer state.
+ await send('passive.set|0');if(await page.evaluate(()=>tick.op.autoSteer))await send('autosteer.toggle');
+ await send('passive.simDraft|0');await send('passive.simNoise|0.015');await send('profile.save');
+ 
+ await check('No browser script errors',async()=>{if(errors.length)throw Error(errors.join('; '))});
+})().catch(e=>{process.exitCode=1;console.error(e.stack);if(!checks.some(c=>!c.pass))checks.push({name:'Setup/runtime',pass:false,detail:e.message})}).finally(async()=>{
+ if(browser)await browser.close();if(host&&host.exitCode===null){host.kill();await Promise.race([new Promise(r=>host.once('exit',r)),delay(3000)]);if(host.exitCode===null)host.kill('SIGKILL')}if(log!==undefined)fs.closeSync(log);if(args['demo-output']&&checks.length&&checks.every(c=>c.pass))fs.cpSync(data,path.resolve(args['demo-output']),{recursive:true});
+ fs.writeFileSync(path.join(output,'app-results.json'),JSON.stringify({dataDirectory:data,checks,errors},null,2));console.log(checks.filter(c=>c.pass).length+' passed, '+checks.filter(c=>!c.pass).length+' failed.');
+});

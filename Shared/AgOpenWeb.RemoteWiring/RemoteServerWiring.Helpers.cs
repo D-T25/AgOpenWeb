@@ -69,6 +69,7 @@ public static partial class RemoteServerWiring
         var ast = store.AutoSteer;
         switch (key)
         {
+            case "passive.continuous": tool.Passive.Continuous=B(); return;
             case "passive.enabled": tool.Passive.Enabled=B(); return;
             case "passive.earlyRetry": tool.Passive.EarlyRetry=B(); return;
             case "passive.useGeometry": tool.Passive.UseGeometry=B(); return;

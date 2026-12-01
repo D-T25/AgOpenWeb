@@ -72,6 +72,15 @@ public sealed class PipelineIntents : IPipelineIntents
 
     private int _passiveRequest;
     private int _toolGpsSimulation;
+    private long _passiveDraftBits=BitConverter.DoubleToInt64Bits(double.NaN);
+    private long _passiveNoiseBits=BitConverter.DoubleToInt64Bits(double.NaN);
+    public void RequestPassiveSimulationDraft(double meters)
+    {if(double.IsFinite(meters))Interlocked.Exchange(ref _passiveDraftBits,BitConverter.DoubleToInt64Bits(Math.Clamp(meters,-2,2)));}
+    public void RequestPassiveSimulationNoise(double meters)
+    {if(double.IsFinite(meters))Interlocked.Exchange(ref _passiveNoiseBits,BitConverter.DoubleToInt64Bits(Math.Clamp(meters,0,.05)));}
+    private static double? TakeDouble(ref long bits)
+    {double value=BitConverter.Int64BitsToDouble(Interlocked.Exchange(ref bits,BitConverter.DoubleToInt64Bits(double.NaN)));return double.IsFinite(value)?value:null;}
+
     public void RequestToolGpsSimulation(bool enabled) => Interlocked.Exchange(ref _toolGpsSimulation,enabled?1:2);
     public void RequestPassiveGuidance(bool requested) => Interlocked.Exchange(ref _passiveRequest,requested?1:2);
     public PipelineIntentBatch Drain()
@@ -98,6 +107,8 @@ public sealed class PipelineIntents : IPipelineIntents
 
         return new PipelineIntentBatch
         {
+            PassiveSimulationDraft=TakeDouble(ref _passiveDraftBits),
+            PassiveSimulationNoise=TakeDouble(ref _passiveNoiseBits),
             ToolGpsSimulation = Interlocked.Exchange(ref _toolGpsSimulation,0) switch {1=>true,2=>false,_=>(bool?)null},
             PassiveRequested = Interlocked.Exchange(ref _passiveRequest,0) switch {1=>true,2=>false,_=>(bool?)null},
             ManualYouTurn = manualYouTurn,
