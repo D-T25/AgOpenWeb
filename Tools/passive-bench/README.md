@@ -73,3 +73,9 @@ metrics and limitations. This does not change the production controller or add
 automatic calibration. `analyze-setting-sweep.py RESULT-DIRECTORY` audits the
 Motion/Look-ahead overlap and writes a field guide; it also reads optional
 `Fine-Step-Checks` and `Mirror-Checks` results when present.
+
+## Continuous controller experiment
+
+See [CONTINUOUS-COMPARISON.md](CONTINUOUS-COMPARISON.md) for the bench-only
+continuous PI-D comparison, commands, fixed gains, matching design and limits.
+The production default and profiles remain on the legacy controller.

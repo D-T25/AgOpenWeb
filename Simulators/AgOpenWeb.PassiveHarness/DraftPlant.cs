@@ -10,7 +10,7 @@ public record DraftSensors(double PositionSigmaM=.015,double ImplementHz=5,doubl
 public record DraftCase(string Name,string Shape="straight",double RadiusM=40,string Terrain="uniform",
     DraftPlantParameters? Plant=null,DraftSensors? Sensors=null,double SpeedKph=7.2,double OffsetLimitM=2,
     bool Stress=false,bool Geometry=true,double ProfileDrawbarScale=1,double IntervalS=4,
-    AgOpenWeb.Models.Configuration.PassiveGuidanceConfig? Controller=null,double InitialErrorM=0);
+    AgOpenWeb.Models.Configuration.PassiveGuidanceConfig? Controller=null,double InitialErrorM=0,bool Continuous=false);
 public record DraftEnvironment(double SlopeDegrees,double GripFactor,double DraftFactor,double AsymmetryFactor);
 public record DraftPose(double T,double E,double N,double H,double Beta,double ToolE,double ToolN,
     double ToolVE,double ToolVN,double Speed,double RollDegrees,double HitchE,double HitchN);

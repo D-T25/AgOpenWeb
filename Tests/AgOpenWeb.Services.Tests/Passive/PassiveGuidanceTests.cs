@@ -14,7 +14,7 @@ namespace AgOpenWeb.Services.Tests.Passive;
 public class PassiveGuidanceTests
 {
     private static readonly DateTime Epoch=new(2026,1,1,0,0,0,DateTimeKind.Utc);
-    private static TrackGuidanceInput Input(double seconds=0,bool same=true,bool requested=true,bool enabled=true,double error=0.6,double pivotError=0,bool reverse=false)
+    private static TrackGuidanceInput Input(double seconds=0,bool same=true,bool requested=true,bool enabled=true,double error=0.6,double pivotError=0,bool reverse=false,bool continuous=false)
     {
         double body=same?0:180;var now=Epoch.AddSeconds(seconds);
         return new() {
@@ -22,7 +22,7 @@ public class PassiveGuidanceTests
             PivotPosition=new Vec3(pivotError,10,body*Math.PI/180),SteerPosition=new Vec3(pivotError,12,body*Math.PI/180),
             Wheelbase=3,MaxSteerAngle=35,GoalPointDistance=5,FixHeading=body*Math.PI/180,AvgSpeed=7.2,
             IsAutoSteerOn=true,IsHeadingSameWay=same,IsReverse=reverse,
-            Passive=new() {Settings=new() {Enabled=enabled},Now=now,Requested=requested,HasLocalPlane=true,ToolEast=error,ToolNorth=2,Width=6,Context="profile",
+            Passive=new() {ExperimentalContinuous=continuous,Settings=new() {Enabled=enabled},Now=now,Requested=requested,HasLocalPlane=true,ToolEast=error,ToolNorth=2,Width=6,Context="profile",
                 Fix=new(now,49,-98,4,2,body,double.NaN,double.NaN,now,0)}
         };
     }
@@ -37,6 +37,18 @@ public class PassiveGuidanceTests
             Assert.That(result.GoalPoint.Easting,Is.LessThan(0));
             Assert.That(double.IsFinite(result.SteerAngle),Is.True);
         });
+    }
+    [Test]
+    public void ContinuousPrototypeRejectsReverseAndClearsBiasOnDisengagement()
+    {
+        var svc=new TrackGuidanceService();TrackGuidanceOutput result=null!;
+        for(int i=0;i<50;i++)result=svc.CalculateGuidance(Input(i*.1,continuous:true));
+        Assert.That(Math.Abs(result.Passive.Offset),Is.GreaterThan(.01));
+        result=svc.CalculateGuidance(Input(5,continuous:true,reverse:true));
+        Assert.That(result.Passive.Engaged,Is.False);
+        Assert.That(result.Passive.Offset,Is.Zero);
+        result=svc.CalculateGuidance(Input(5.1,continuous:true,error:0));
+        Assert.That(result.Passive.Offset,Is.Zero);
     }
     [Test]
     public void OffModeDoesNotAlterExistingSteering()
@@ -54,15 +66,15 @@ public class PassiveGuidanceTests
         var input=Input(5.1);input.IsAutoSteerOn=false;
         Assert.That(svc.CalculateGuidance(input).Passive.Engaged,Is.False);
     }
-    [Test]
-    public void StaleAndInvalidFixClearAppliedOffsetImmediately()
+    [TestCase(false)] [TestCase(true)]
+    public void StaleAndInvalidFixClearAppliedOffsetImmediately(bool continuous)
     {
-        var svc=new TrackGuidanceService();for(int i=0;i<50;i++)svc.CalculateGuidance(Input(i*0.1));
-        var sample=Input(7);var r=sample.Passive!;
-        sample.Passive=new() {Settings=r.Settings,Now=Epoch.AddSeconds(7),Requested=true,HasLocalPlane=true,Width=6,Context="profile",Fix=r.Fix! with {ReceivedUtc=Epoch}};
+        var svc=new TrackGuidanceService();for(int i=0;i<50;i++)svc.CalculateGuidance(Input(i*0.1,continuous:continuous));
+        var sample=Input(7,continuous:continuous);var r=sample.Passive!;
+        sample.Passive=new() {ExperimentalContinuous=continuous,Settings=r.Settings,Now=Epoch.AddSeconds(7),Requested=true,HasLocalPlane=true,Width=6,Context="profile",Fix=r.Fix! with {ReceivedUtc=Epoch}};
         Assert.That(svc.CalculateGuidance(sample).Passive.Offset,Is.Zero);
-        sample=Input(8);r=sample.Passive!;
-        sample.Passive=new() {Settings=r.Settings,Now=r.Now,Requested=true,HasLocalPlane=true,Width=6,Context="profile",Fix=r.Fix! with {FixQuality=0}};
+        sample=Input(8,continuous:continuous);r=sample.Passive!;
+        sample.Passive=new() {ExperimentalContinuous=continuous,Settings=r.Settings,Now=r.Now,Requested=true,HasLocalPlane=true,Width=6,Context="profile",Fix=r.Fix! with {FixQuality=0}};
         Assert.That(svc.CalculateGuidance(sample).Passive.Engaged,Is.False);
     }
     [Test]

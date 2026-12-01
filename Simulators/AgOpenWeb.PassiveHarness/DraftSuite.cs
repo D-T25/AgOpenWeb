@@ -167,7 +167,7 @@ public static class DraftSuite
             double tractorE=tractor.E+sensor.PositionSigmaM*.5*Noise(),tractorN=tractor.N+sensor.PositionSigmaM*.5*Noise();
             var input=new TrackGuidanceInput{Track=track,PivotPosition=new Vec3(tractorE,tractorN,tractor.H),
                 SteerPosition=new Vec3(tractorE+3*Math.Sin(tractor.H),tractorN+3*Math.Cos(tractor.H),tractor.H),FixHeading=tractor.H,Wheelbase=3,MaxSteerAngle=35,GoalPointDistance=Math.Max(4,plant.Speed*2),AvgSpeed=plant.Speed*3.6,IsAutoSteerOn=true,IsHeadingSameWay=true,PreviousState=prior,
-                Passive=new(){Settings=settings,Now=now,Requested=true,Fix=fix,HasLocalPlane=true,ToolEast=measuredE,ToolNorth=measuredN,Context="draft-bench",Trailing=true,Hitch=p.HitchM,Drawbar=p.DrawbarM*c.ProfileDrawbarScale,WorkingBar=p.WorkingBarM,Width=p.WidthM}};
+                Passive=new(){Settings=settings,ExperimentalContinuous=c.Continuous,Now=now,Requested=true,Fix=fix,HasLocalPlane=true,ToolEast=measuredE,ToolNorth=measuredN,Context="draft-bench",Trailing=true,Hitch=p.HitchM,Drawbar=p.DrawbarM*c.ProfileDrawbarScale,WorkingBar=p.WorkingBarM,Width=p.WidthM}};
             var result=service.CalculateGuidance(input);prior=result.State;
             double error=Error(c,points,truePose.ToolE,truePose.ToolN);
             if(!new[]{plant.E,plant.N,plant.Beta,plant.BetaRate,error,result.SteerAngle,result.Passive.Offset,plant.SoilForceN}.All(double.IsFinite)||Math.Abs(result.Passive.Offset)>boundLimit+1e-8||Math.Abs(result.SteerAngle)>35.00001||plant.Saturation>1.00001||plant.MaxConstraintError>1e-8||Math.Abs(Math.Atan2(Math.Sin(plant.Beta-plant.H),Math.Cos(plant.Beta-plant.H)))>70*Math.PI/180)
