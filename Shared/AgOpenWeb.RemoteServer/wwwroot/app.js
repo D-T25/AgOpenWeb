@@ -6268,7 +6268,7 @@ skFrame();
 
 // Telemetry capture only: all steering and simulator dynamics remain on the host.
 let passiveLogging = false, passiveLogRows = [];
-const passiveLogHeader = ['utc', 'fix_utc', 'controller', 'simulated', 'requested', 'engaged', 'tool_error_m', 'applied_offset_m', 'draft_bias_m', 'tracking_correction_m', 'curve_offset_m', 'target_offset_m', 'tool_e_m', 'tool_n_m', 'heading_source', 'reason', 'sim_pull_m', 'sim_noise_m'];
+const passiveLogHeader = ['utc', 'fix_utc', 'controller', 'simulated', 'requested', 'engaged', 'tool_error_m', 'applied_offset_m', 'draft_bias_m', 'tracking_correction_m', 'acquisition_correction_m', 'quiet_tracking', 'draft_adaptation', 'curve_offset_m', 'target_offset_m', 'tool_e_m', 'tool_n_m', 'heading_source', 'reason', 'sim_pull_m', 'sim_noise_m'];
 const passiveController = document.getElementById('passive-controller');
 passiveController.addEventListener('change', () => { if (iHoldControl) cfgSend('passive.continuous', passiveController.value); });
 const passiveDraft = document.getElementById('passive-sim-draft');
@@ -6302,16 +6302,16 @@ function renderPassive(t) {
   for (const key of ['acquire', 'interval', 'lookAhead', 'earlyRetry'])
     for (const el of document.querySelectorAll('#tc-passive [data-key="passive.' + key + '"]')) el.disabled = !iHoldControl || continuous;
   document.getElementById('passive-controller-help').textContent = continuous
-    ? tr('Continuous: retains draft bias and corrects without a timed hold. Acquire, interval, look-ahead and early retry are inactive. Forward travel only.')
+    ? tr('Continuous: quiet tracking, confirmed draft adaptation and fading acquisition correction. Old Acquire, interval, look-ahead and early retry controls are inactive. Forward travel only.')
     : tr('Old: timed corrections with early retry and approach release.');
-  document.getElementById('passive-breakdown').textContent = tr('Draft offset {draft} cm · Tracking correction {tracking} cm · Curve offset {curve} cm · Target {target} cm', {
-    draft: ((p.draftOffset || 0) * 100).toFixed(1), tracking: ((p.trackingOffset || 0) * 100).toFixed(1), curve: ((p.curveOffset || 0) * 100).toFixed(1), target: ((p.targetOffset || 0) * 100).toFixed(1) });
+  document.getElementById('passive-breakdown').textContent = tr('Draft offset {draft} cm · Tracking correction {tracking} cm · Acquisition {capture} cm · Curve offset {curve} cm · Target {target} cm', {
+    draft: ((p.draftOffset || 0) * 100).toFixed(1), tracking: ((p.trackingOffset || 0) * 100).toFixed(1), capture: ((p.acquisitionOffset || 0) * 100).toFixed(1), curve: ((p.curveOffset || 0) * 100).toFixed(1), target: ((p.targetOffset || 0) * 100).toFixed(1) });
   document.getElementById('passive-sim-controls').disabled = !iHoldControl || !(statusBar && statusBar.simEnabled) || !p.simulatedGps;
   if (document.activeElement !== passiveDraft) { passiveDraft.value = (p.simulatorDraftM || 0) * 100; document.getElementById('passive-sim-draft-value').textContent = Number(passiveDraft.value).toFixed(0) + ' cm'; }
   const noiseInput = document.getElementById('passive-sim-noise');
   if (document.activeElement !== noiseInput) noiseInput.value = ((p.simulatorNoiseM == null ? .015 : p.simulatorNoiseM) * 100).toFixed(1);
   if (passiveLogging) {
-    passiveLogRows.push([new Date().toISOString(), p.fixUtc, p.controller, p.simulatedGps, p.requested, p.engaged, p.toolError, p.offset, p.draftOffset, p.trackingOffset, p.curveOffset, p.targetOffset, p.toolEast, p.toolNorth, p.headingSource, p.reason, p.simulatorDraftM, p.simulatorNoiseM]);
+    passiveLogRows.push([new Date().toISOString(), p.fixUtc, p.controller, p.simulatedGps, p.requested, p.engaged, p.toolError, p.offset, p.draftOffset, p.trackingOffset, p.acquisitionOffset, p.quietTracking, p.draftAdaptation, p.curveOffset, p.targetOffset, p.toolEast, p.toolNorth, p.headingSource, p.reason, p.simulatorDraftM, p.simulatorNoiseM]);
     if (passiveLogRows.length >= 18000) passiveLogging = false;
     updatePassiveLogUi();
   }

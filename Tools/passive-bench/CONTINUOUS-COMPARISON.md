@@ -1,5 +1,8 @@
 # Experimental continuous passive controller comparison
 
+> Reference: the first continuous law in Windows trial commit `9633440`.
+> The straight-improvements branch changes that law; see `STRAIGHT-IMPROVEMENTS.md`.
+
 The experiment is opt-in through `PassiveGuidanceInput.ExperimentalContinuous`.
 The initial comparison used only that bench flag. The Windows trial now also
 exposes `PassiveGuidanceConfig.Continuous` through the tool-profile Controller selector.

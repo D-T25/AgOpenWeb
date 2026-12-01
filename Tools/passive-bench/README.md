@@ -87,3 +87,10 @@ component telemetry, simulator pull/noise intents and browser CSV capture.
 See [WINDOWS-CONTINUOUS-TRIAL.md](WINDOWS-CONTINUOUS-TRIAL.md). Run
 `continuous-app.cjs` with the same --head/--dotnet/--browser arguments as
 `browser.cjs` to test the real app in an isolated data directory.
+
+## Straight-row improvements branch
+
+See [STRAIGHT-IMPROVEMENTS.md](STRAIGHT-IMPROVEMENTS.md) for noise rejection,
+confirmed draft adaptation, separate acquisition, matched reference results and
+limits. `compare-continuous-branches.py` audits matching inputs and unchanged
+OFF/Old results before writing the summary CSV.

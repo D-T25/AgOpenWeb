@@ -58,7 +58,7 @@ public class PassiveGuidanceTests
         var p=result.Passive;Assert.That(p.Controller,Is.EqualTo("Continuous"));
         Assert.That(Math.Abs(p.DraftOffset),Is.GreaterThan(.01));Assert.That(Math.Abs(p.Offset),Is.GreaterThan(.01));
         Assert.That(p.Reason,Does.Not.Contain("waiting"));
-        Assert.That(p.DraftOffset+p.TrackingOffset+p.CurveOffset,Is.EqualTo(p.TargetOffset).Within(1e-9));
+        Assert.That(p.DraftOffset+p.TrackingOffset+p.AcquisitionOffset+p.CurveOffset,Is.EqualTo(p.TargetOffset).Within(1e-9));
         Assert.That(Math.Abs(p.Offset),Is.LessThanOrEqualTo(1));
     }
     [Test]

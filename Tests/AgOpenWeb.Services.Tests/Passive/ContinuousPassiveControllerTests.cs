@@ -27,6 +27,42 @@ public class ContinuousPassiveControllerTests
         Assert.That(c.Update(Epoch.AddSeconds(151),0,4,100,100,0,1),Is.Zero);
     }
     [Test]
+    public void QuietBandRejectsSmallNoiseButRetainsCounterDraftBias()
+    {
+        var c=new ContinuousPassiveController();
+        for(int i=0;i<200;i++)c.Update(Epoch.AddSeconds(i*.1),.1,4,100,100,0,1);
+        for(int i=200;i<700;i++)c.Update(Epoch.AddSeconds(i*.1),0,4,100,100,0,1);
+        Assert.That(c.QuietTracking,Is.True);double bias=c.Bias;
+        for(int i=700;i<900;i++){
+            double output=c.Update(Epoch.AddSeconds(i*.1),i%2==0?.006:-.006,4,100,100,0,1);
+            Assert.That(c.QuietTracking,Is.True);Assert.That(output,Is.EqualTo(bias).Within(1e-9));
+        }
+        Assert.That(c.Bias,Is.LessThan(-.1));
+        for(int i=900;i<940;i++)c.Update(Epoch.AddSeconds(i*.1),.08,4,100,100,0,1);
+        Assert.That(c.QuietTracking,Is.False);
+    }
+    [Test]
+    public void PersistentReversalUnwindsWrongWayBiasFaster()
+    {
+        var c=new ContinuousPassiveController();
+        for(int i=0;i<200;i++)c.Update(Epoch.AddSeconds(i*.1),.1,4,100,100,0,1);
+        double oldBias=c.Bias,maxMultiplier=1;
+        for(int i=200;i<280;i++){
+            c.Update(Epoch.AddSeconds(i*.1),-.08,4,100,100,0,1);
+            maxMultiplier=Math.Max(maxMultiplier,c.IntegralMultiplier);
+        }
+        Assert.That(maxMultiplier,Is.GreaterThan(1));Assert.That(c.Bias,Is.GreaterThan(oldBias+.05));
+    }
+    [Test]
+    public void AcquisitionCorrectionFadesWithoutDeletingDraftMemory()
+    {
+        var c=new ContinuousPassiveController();c.Update(Epoch,.6,4,100,100,0,1);
+        Assert.That(c.AcquisitionOffset,Is.LessThan(-.1));
+        for(int i=1;i<600;i++)c.Update(Epoch.AddSeconds(i*.1),Math.Max(0,.6-i*.003),4,100,100,0,1);
+        Assert.That(c.AcquisitionOffset,Is.Zero);Assert.That(c.Bias,Is.LessThan(0));
+        c.Reset();Assert.That(c.AcquisitionOffset,Is.Zero);Assert.That(c.IntegralMultiplier,Is.EqualTo(1));Assert.That(c.QuietTracking,Is.False);
+    }
+    [Test]
     public void GapAndInvalidInputDiscardStaleDraftBias()
     {
         var c=new ContinuousPassiveController();

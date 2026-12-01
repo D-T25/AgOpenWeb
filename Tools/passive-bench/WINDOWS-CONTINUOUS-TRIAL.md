@@ -1,5 +1,9 @@
 # Windows continuous passive trial
 
+> These instructions describe the reference Windows ZIP built from `9633440`.
+> This source branch has additional controller changes documented in `STRAIGHT-IMPROVEMENTS.md`;
+> it does not replace that already-downloaded ZIP.
+
 This is the normal AgOpenWeb application with an explicit **Old / Continuous**
 controller selector. It is not just a replay or console harness. The continuous
 law is the same fixed-gain prototype tested in the earlier comparison. No noise

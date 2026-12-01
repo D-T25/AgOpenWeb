@@ -82,7 +82,8 @@ public sealed class PassiveGuidanceService
         output.GoalPoint=new Vec2(output.GoalPoint.Easting+Math.Cos(goalHeading)*applied,
             output.GoalPoint.Northing-Math.Sin(goalHeading)*applied);
         return new(r.Requested,true,error,applied,heading.Source,Math.Abs(correction+curveAverage)>=limit-1e-6?"Offset limit reached":useContinuous?continuous.Reason:controller.CorrectionReason,east,north,true,Controller:useContinuous?"Continuous":"Old",
-            DraftOffset:useContinuous?continuous.Bias:0,TrackingOffset:correction-(useContinuous?continuous.Bias:0),CurveOffset:curveAverage,TargetOffset:target,FixUtc:f.ReceivedUtc);
+            DraftOffset:useContinuous?continuous.Bias:0,TrackingOffset:correction-(useContinuous?continuous.Bias+continuous.AcquisitionOffset:0),CurveOffset:curveAverage,TargetOffset:target,FixUtc:f.ReceivedUtc,
+            AcquisitionOffset:useContinuous?continuous.AcquisitionOffset:0,QuietTracking:useContinuous&&continuous.QuietTracking,DraftAdaptation:useContinuous?continuous.IntegralMultiplier:1);
     }
     private static (int Index,double Error,double Heading,double Station) Project(IList<Vec3> p,double e,double n,bool closed)
     {
