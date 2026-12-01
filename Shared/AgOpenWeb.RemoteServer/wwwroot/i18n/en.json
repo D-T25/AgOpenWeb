@@ -656,7 +656,7 @@
   "Remaining:": "Remaining:",
   "Remove Offset": "Remove Offset",
   "Rename": "Rename",
-  "Requires simulator and Tool GPS. This adds a simplified delayed side pull to the simulated tool, not a field-calibrated soil model.": "Requires simulator and Tool GPS. This adds a simplified delayed side pull to the simulated tool, not a field-calibrated soil model.",
+  "Requires simulator and Tool GPS. Positive pull moves the working point right.": "Requires simulator and Tool GPS. Positive pull moves the working point right.",
   "Reset": "Reset",
   "Reset all hotkeys to their defaults?": "Reset all hotkeys to their defaults?",
   "Reset All Settings": "Reset All Settings",

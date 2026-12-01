@@ -16,7 +16,7 @@ async function check(name,fn){try{const detail=await fn();checks.push({name,pass
  await page.goto('http://127.0.0.1:5174');await page.waitForFunction(()=>typeof tick!=='undefined'&&tick&&typeof statusBar!=='undefined'&&statusBar&&iHoldControl,{timeout:30000});
  const send=async cmd=>{await page.evaluate(cmd=>transport.send(cmd),cmd);await delay(350)};
  const wait=async fn=>{try{return await page.waitForFunction(fn,{},{timeout:25000})}catch(e){throw Error(e.message+'\nSTATE '+JSON.stringify(await page.evaluate(()=>({p:tick.passive,op:tick.op,hold:iHoldControl,sim:statusBar.simEnabled,config:config.passive}))))}};
- const show=()=>page.evaluate(()=>{lnOpen('toolcfg');for(const b of document.querySelectorAll('#toolcfg .cfg-body'))b.hidden=b.id!=='tc-passive'});
+ const show=async()=>{await page.evaluate(()=>lnOpen('toolcfg','ln-vehicle',()=>populateToolCfg(true)));await page.locator('#toolcfg .cfg-tab[data-tab="tc-passive"]').click()};
  await check('Legacy remains default and simulator pull starts clear',async()=>{const c=await page.evaluate(()=>({continuous:config.passive.continuous,p:tick.passive}));if(c.continuous||c.p.simulatorDraftM!==0)throw Error(JSON.stringify(c))});
  await send('profile.new|vehicle\tContinuous demo tractor');await send('profile.new|tool\tContinuous demo tool');await send('profile.load|Continuous demo tractor\tContinuous demo tool');
  if(!await page.evaluate(()=>statusBar.simEnabled))await send('sim.toggleEnable');

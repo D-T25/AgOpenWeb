@@ -408,6 +408,11 @@
     /* Passive tuning stays in a compact left panel, with bounded scrolling. */
     #toolcfg:has(#tc-passive:not([hidden])) { width: min(480px, calc(100vw - 100px)); }
     #tc-passive { font: 14px/1.4 system-ui, sans-serif; max-height: calc(100vh - 280px); overflow-y: auto; padding-right: 8px; }
+    #passive-controller, #passive-sim-noise { box-sizing: border-box; font: inherit; padding: 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text); min-height: 36px; max-width: 100%; }
+    #passive-sim-controls { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 12px 0; }
+    #passive-sim-controls button, #passive-log-toggle, #passive-log-download { font: inherit; min-height: 36px; padding: 6px 10px; margin: 4px 4px 4px 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); color: var(--text); cursor: pointer; }
+    #passive-sim-controls:disabled button, #passive-log-download:disabled { opacity: .45; cursor: default; }
+    #passive-sim-draft { display: block; width: 100%; margin: 8px 0; }
     #tc-passive .cfg-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 220px); }
     #tc-passive .as-valrow .cfg-slider { flex: 1; width: 100px; min-width: 60px; }
     .cfg-grid label { color: var(--text-2); font: 500 13px system-ui, sans-serif; }
@@ -1573,7 +1578,7 @@
       <p id="passive-controller-help">Choose a controller to compare. Continuous is experimental and supports forward travel only.</p>
       <p id="passive-breakdown">Draft offset 0 cm · Tracking correction 0 cm · Curve offset 0 cm</p>
       <fieldset id="passive-sim-controls"><legend>Simulator side pull</legend>
-        <p>Requires simulator and Tool GPS. This adds a simplified delayed side pull to the simulated tool, not a field-calibrated soil model.</p>
+        <p>Requires simulator and Tool GPS. Positive pull moves the working point right.</p>
         <label for="passive-sim-draft">Side pull (cm; positive = tool right)</label><input id="passive-sim-draft" type="range" min="-200" max="200" step="5" value="0"><output id="passive-sim-draft-value">0 cm</output>
         <button id="passive-sim-reverse" type="button">Reverse pull</button><button id="passive-sim-clear" type="button">Clear pull</button>
         <div><label for="passive-sim-noise">Tool GPS noise (cm)</label><input id="passive-sim-noise" type="number" min="0" max="5" step="0.5" value="1.5"></div>
