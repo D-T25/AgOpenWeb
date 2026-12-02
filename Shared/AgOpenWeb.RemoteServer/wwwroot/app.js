@@ -4213,6 +4213,8 @@ const lbEl = document.getElementById('lb');
 // pass number goes on its own line below.
 const lbArrow = lbEl.appendChild(document.createElement('span'));
 const lbText = lbEl.appendChild(document.createElement('span'));
+const lbImplement = lbEl.appendChild(document.createElement('span'));
+lbImplement.id = 'lb-implement';
 const lbPass = lbEl.appendChild(document.createElement('div'));
 const LB_LEFT = '#ff7a3d', LB_RIGHT = '#39FF6A'; // as lightbarSk: steer left / steer right, on line
 function updateLightbarText() {
@@ -4221,6 +4223,15 @@ function updateLightbarText() {
   // AgOpenGPS: "Light bar" is on/off, "Steer bar" picks the style. In light-bar style the
   // distance text shows even with the bar off; in steer-bar style it all goes (#111).
   if (cfg.steerBarEnabled && !cfg.lightbarEnabled) { lbEl.style.display = 'none'; return; }
+  // Use the pipeline's working-bar error, never the commanded tractor offset.
+  // ToolValid is cleared by the backend when its position cannot be used.
+  const showImplement = !!(config.passive && config.passive.enabled);
+  const passive = tick.passive;
+  const toolError = passive && passive.toolValid && Number.isFinite(passive.toolError)
+    ? passive.toolError : null;
+  lbImplement.hidden = !showImplement;
+  lbImplement.textContent = showImplement
+    ? tr('Implement: {distance}', { distance: xteText(toolError) }) : '';
   if (cfg.steerBarEnabled) {
     // Steer bar: steer-angle error (deg) with dead-zone.
     let err = tick.steerAngleError || 0;
@@ -4229,7 +4240,8 @@ function updateLightbarText() {
     lbArrow.textContent = err === 0 ? '' : err > 0 ? '◀ ' : '▶ ';
     lbArrow.style.color = err > 0 ? LB_LEFT : LB_RIGHT;
     lbText.textContent = err === 0 ? '> 0 <' : `${Math.abs(err).toFixed(1)}°`;
-    lbPass.textContent = '';
+    lbPass.textContent = showImplement
+      ? tr('Tractor: {distance}', { distance: xteText(tick.crossTrackError) }) : '';
   } else {
     // Light bar: cross-track distance.
     const xte = tick.crossTrackError || 0;
@@ -4239,7 +4251,9 @@ function updateLightbarText() {
     // 1-based pass label (human counting): the reference AB line is "Pass 1", one over is
     // "Pass 2", etc. — magnitude only (the arrow already shows which way to steer).
     const pass = (tick.op ? tick.op.passNumber : 0) | 0;
-    lbText.textContent = fmtUnit(Math.abs(xte) * 100, 'cm', 0);
+    lbText.textContent = showImplement
+      ? tr('Tractor: {distance}', { distance: xteText(xte) })
+      : fmtUnit(Math.abs(xte) * 100, 'cm', 0);
     lbPass.textContent = tick.op && tick.op.contour ? '' : tr('Pass {n}', { n: Math.abs(pass) + 1 }); // no passes on a contour (#110)
   }
   lbEl.style.display = 'block';
