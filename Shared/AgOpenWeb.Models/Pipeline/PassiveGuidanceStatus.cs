@@ -5,4 +5,4 @@ public sealed record PassiveGuidanceStatus(bool Requested=false,bool Engaged=fal
     double ToolEast=0,double ToolNorth=0,bool ToolValid=false,bool SimulatedGps=false,
     string Controller="Old",double DraftOffset=0,double TrackingOffset=0,double CurveOffset=0,double TargetOffset=0,
     double SimulatorDraftM=0,double SimulatorNoiseM=.015,DateTime? FixUtc=null,
-    double AcquisitionOffset=0,bool QuietTracking=false,double DraftAdaptation=1);
+    double AcquisitionOffset=0,bool QuietTracking=false,double DraftAdaptation=1,double PredictionOffset=0);

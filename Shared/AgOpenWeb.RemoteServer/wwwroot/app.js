@@ -6282,7 +6282,7 @@ skFrame();
 
 // Telemetry capture only: all steering and simulator dynamics remain on the host.
 let passiveLogging = false, passiveLogRows = [];
-const passiveLogHeader = ['utc', 'fix_utc', 'controller', 'simulated', 'requested', 'engaged', 'tool_error_m', 'applied_offset_m', 'draft_bias_m', 'tracking_correction_m', 'acquisition_correction_m', 'quiet_tracking', 'draft_adaptation', 'curve_offset_m', 'target_offset_m', 'tool_e_m', 'tool_n_m', 'heading_source', 'reason', 'sim_pull_m', 'sim_noise_m'];
+const passiveLogHeader = ['utc', 'fix_utc', 'controller', 'simulated', 'requested', 'engaged', 'tool_error_m', 'applied_offset_m', 'draft_bias_m', 'tracking_correction_m', 'acquisition_correction_m', 'quiet_tracking', 'draft_adaptation', 'curve_offset_m', 'curve_prediction_m', 'target_offset_m', 'tool_e_m', 'tool_n_m', 'heading_source', 'reason', 'sim_pull_m', 'sim_noise_m'];
 const passiveController = document.getElementById('passive-controller');
 passiveController.addEventListener('change', () => { if (iHoldControl) cfgSend('passive.continuous', passiveController.value); });
 const passiveDraft = document.getElementById('passive-sim-draft');
@@ -6325,7 +6325,7 @@ function renderPassive(t) {
   const noiseInput = document.getElementById('passive-sim-noise');
   if (document.activeElement !== noiseInput) noiseInput.value = ((p.simulatorNoiseM == null ? .015 : p.simulatorNoiseM) * 100).toFixed(1);
   if (passiveLogging) {
-    passiveLogRows.push([new Date().toISOString(), p.fixUtc, p.controller, p.simulatedGps, p.requested, p.engaged, p.toolError, p.offset, p.draftOffset, p.trackingOffset, p.acquisitionOffset, p.quietTracking, p.draftAdaptation, p.curveOffset, p.targetOffset, p.toolEast, p.toolNorth, p.headingSource, p.reason, p.simulatorDraftM, p.simulatorNoiseM]);
+    passiveLogRows.push([new Date().toISOString(), p.fixUtc, p.controller, p.simulatedGps, p.requested, p.engaged, p.toolError, p.offset, p.draftOffset, p.trackingOffset, p.acquisitionOffset, p.quietTracking, p.draftAdaptation, p.curveOffset, p.predictionOffset, p.targetOffset, p.toolEast, p.toolNorth, p.headingSource, p.reason, p.simulatorDraftM, p.simulatorNoiseM]);
     if (passiveLogRows.length >= 18000) passiveLogging = false;
     updatePassiveLogUi();
   }

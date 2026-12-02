@@ -76,14 +76,19 @@ public sealed class PassiveGuidanceService
                 s.Tracking,s.Heading,curveAverage,limit)
             :controller.ConstrainWithCurve(curveAverage,limit);
         double target=Math.Clamp(correction+curveAverage,-limit,limit),step=0.20*Math.Clamp(s.Strength,50,200)/100*dt;
+        double prediction=0;
+        double transition=Math.Clamp((Math.Abs(preview-local)+Math.Abs(local-toolCurve)-.001)/.009,0,1);
+        if(useContinuous&&s.UseGeometry&&s.CurveResponse>0&&hasHeading&&transition>.0001)
+            prediction=transition*PassiveCurvePredictor.Correction(input,geometry,east,north,body*Math.PI/180,target,limit,continuous.Bias);
+        target=Math.Clamp(target+prediction,-limit,limit);
         applied=Math.Clamp(applied+Math.Clamp(target-applied,-step,step),-limit,limit);
         var goal=Project(points,output.GoalPoint.Easting,output.GoalPoint.Northing,input.Track.IsClosed);
         double goalHeading=goal.Index>=0?goal.Heading:tractor.Heading;
         output.GoalPoint=new Vec2(output.GoalPoint.Easting+Math.Cos(goalHeading)*applied,
             output.GoalPoint.Northing-Math.Sin(goalHeading)*applied);
         return new(r.Requested,true,error,applied,heading.Source,Math.Abs(correction+curveAverage)>=limit-1e-6?"Offset limit reached":useContinuous?continuous.Reason:controller.CorrectionReason,east,north,true,Controller:useContinuous?"Continuous":"Old",
-            DraftOffset:useContinuous?continuous.Bias:0,TrackingOffset:correction-(useContinuous?continuous.Bias+continuous.AcquisitionOffset:0),CurveOffset:curveAverage,TargetOffset:target,FixUtc:f.ReceivedUtc,
-            AcquisitionOffset:useContinuous?continuous.AcquisitionOffset:0,QuietTracking:useContinuous&&continuous.QuietTracking,DraftAdaptation:useContinuous?continuous.IntegralMultiplier:1);
+            DraftOffset:useContinuous?continuous.Bias:0,TrackingOffset:correction-(useContinuous?continuous.Bias+continuous.AcquisitionOffset:0),CurveOffset:curveAverage+prediction,TargetOffset:target,FixUtc:f.ReceivedUtc,
+            AcquisitionOffset:useContinuous?continuous.AcquisitionOffset:0,QuietTracking:useContinuous&&continuous.QuietTracking,DraftAdaptation:useContinuous?continuous.IntegralMultiplier:1,PredictionOffset:prediction);
     }
     private static (int Index,double Error,double Heading,double Station) Project(IList<Vec3> p,double e,double n,bool closed)
     {

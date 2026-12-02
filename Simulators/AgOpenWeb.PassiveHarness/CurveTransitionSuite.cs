@@ -28,26 +28,28 @@ public static class CurveTransitionSuite
                 var run=DraftSuite.Drive(c,seed,true,duration,dt);
                 var points=DraftSuite.ReferencePath(c);var distances=new double[points.Count];
                 for(int i=1;i<points.Count;i++)distances[i]=distances[i-1]+Math.Sqrt(Math.Pow(points[i].Easting-points[i-1].Easting,2)+Math.Pow(points[i].Northing-points[i-1].Northing,2));
-                double Station(DraftSample s){double best=double.PositiveInfinity,station=0;for(int i=1;i<points.Count;i++){
+                (double Station,double Error) Project(double e,double n){double best=double.PositiveInfinity,station=0,signed=0;for(int i=1;i<points.Count;i++){
                     double de=points[i].Easting-points[i-1].Easting,dn=points[i].Northing-points[i-1].Northing,len=de*de+dn*dn;
-                    if(len<1e-12)continue;double u=Math.Clamp(((s.ToolE-points[i-1].Easting)*de+(s.ToolN-points[i-1].Northing)*dn)/len,0,1);
-                    double error=Math.Pow(s.ToolE-points[i-1].Easting-u*de,2)+Math.Pow(s.ToolN-points[i-1].Northing-u*dn,2);
-                    if(error<best){best=error;station=distances[i-1]+u*Math.Sqrt(len)-1000;}}
-                    return station;}
-                var samples=run.Samples.Select(s=>(sample:s,station:Station(s))).ToArray();
-                object Phase(string phase,Func<double,bool> select){var a=samples.Where(s=>select(s.station)).Select(s=>s.sample).ToArray();
-                    return new{Phase=phase,Count=a.Length,RmsM=a.Length>0?Math.Sqrt(a.Average(s=>s.Error*s.Error)):999,
-                        PeakM=a.Length>0?a.Max(s=>Math.Abs(s.Error)):999,BiasM=a.Length>0?a.Average(s=>s.Error):999,
-                        CapPercent=a.Length>0?100d*a.Count(s=>Math.Abs(s.Offset)>=.99)/a.Length:0};}
+                    if(len<1e-12)continue;double u=Math.Clamp(((e-points[i-1].Easting)*de+(n-points[i-1].Northing)*dn)/len,0,1);
+                    double error=Math.Pow(e-points[i-1].Easting-u*de,2)+Math.Pow(n-points[i-1].Northing-u*dn,2);
+                    if(error<best){best=error;station=distances[i-1]+u*Math.Sqrt(len)-1000;
+                        signed=((e-points[i-1].Easting)*dn-(n-points[i-1].Northing)*de)/Math.Sqrt(len);}}
+                    return(station,signed);}
+                var samples=run.Samples.Select(s=>(sample:s,station:Project(s.ToolE,s.ToolN).Station,tractor:Project(s.E,s.N).Error)).ToArray();
+                object Phase(string phase,Func<double,bool> select){var a=samples.Where(s=>select(s.station)).ToArray();
+                    return new{Phase=phase,Count=a.Length,RmsM=a.Length>0?Math.Sqrt(a.Average(s=>s.sample.Error*s.sample.Error)):999,
+                        PeakM=a.Length>0?a.Max(s=>Math.Abs(s.sample.Error)):999,BiasM=a.Length>0?a.Average(s=>s.sample.Error):999,
+                        TractorReferenceRmsM=a.Length>0?Math.Sqrt(a.Average(s=>s.tractor*s.tractor)):999,
+                        CapPercent=a.Length>0?100d*a.Count(s=>Math.Abs(s.sample.Offset)>=.99)/a.Length:0};}
                 var phases=new[]{Phase("entry",s=>s>=-10&&s<25),Phase("arc",s=>s>=25&&s<arc-15),
                     Phase("exit",s=>s>=arc-15&&s<arc+30),Phase("settled",s=>s>=arc+30&&s<arc+65)};
                 if(!run.Safe)failed++;
                 runs.Add(new{Name=name,Seed=seed,Setup=c,run.Safe,run.Problem,Phases=phases,
-                    Trace=seed==1?samples.Where((s,i)=>i%2==0).Select(s=>new[]{s.sample.T,s.station,s.sample.Error,s.sample.Offset,s.sample.Steer}).ToArray():null});
+                    Trace=seed==1?samples.Where((s,i)=>i%2==0).Select(s=>new[]{s.sample.T,s.station,s.sample.Error,s.sample.Offset,s.sample.Steer,s.tractor}).ToArray():null});
             }
             Console.WriteLine("TRANSITION "+name);
         }
-        File.WriteAllText(Path.Combine(output,"transitions.json"),JsonSerializer.Serialize(new{Algorithm=AgOpenWeb.Services.Passive.ContinuousPassiveController.Algorithm,Seeds=seeds,Step=dt,CurveResponse=response,Failed=failed,Runs=runs},DraftSuite.Json));
+        File.WriteAllText(Path.Combine(output,"transitions.json"),JsonSerializer.Serialize(new{Algorithm=AgOpenWeb.Services.Passive.ContinuousPassiveController.Algorithm,PredictionAlgorithm=AgOpenWeb.Services.Passive.PassiveCurvePredictor.Algorithm,Seeds=seeds,Step=dt,CurveResponse=response,Failed=failed,TraceColumns=new[]{"time_s","tool_station_m","tool_error_m","tractor_offset_m","steer_deg","tractor_reference_error_m"},Runs=runs},DraftSuite.Json));
         Console.WriteLine(FormattableString.Invariant($"{runs.Count} trajectories; {failed} model-domain failures. Accuracy is reported separately."));
         return failed==0?0:1;
     }

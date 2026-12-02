@@ -1,0 +1,139 @@
+{
+  "seeds": 3,
+  "durationS": 150,
+  "physicsStepS": 0.01,
+  "cases": [
+    {
+      "name": "Straight sensor reference",
+      "shape": "straight",
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "dual"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R-40 dual",
+      "shape": "entry",
+      "radiusM": -40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "dual"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R-40 imu",
+      "shape": "entry",
+      "radiusM": -40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "imu"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R-40 position",
+      "shape": "entry",
+      "radiusM": -40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "position"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R40 dual",
+      "shape": "entry",
+      "radiusM": 40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "dual"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R40 imu",
+      "shape": "entry",
+      "radiusM": 40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "imu"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    },
+    {
+      "name": "Entry-exit R40 position",
+      "shape": "entry",
+      "radiusM": 40,
+      "plant": {
+        "slopeDegrees": 0
+      },
+      "sensors": {
+        "heading": "position"
+      },
+      "continuous": true,
+      "offsetLimitM": 1,
+      "controller": {
+        "useGeometry": true,
+        "curveResponse": 50,
+        "straightLimit": 1,
+        "curveLimit": 1
+      }
+    }
+  ]
+}
