@@ -18,6 +18,7 @@ using AgOpenWeb.Models.State;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
+using AgOpenWeb.Services.DraftCompensation;
 using AgOpenWeb.Services.Geometry;
 using AgOpenWeb.Services.Gps;
 using AgOpenWeb.Services.Headland;
@@ -78,6 +79,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private bool _contourLockedShown, _contourHasPending;
     private readonly ILogger<GpsPipelineService> _logger;
     private readonly ConfigurationStore _configStore;
+    private readonly ContinuousDraftGuidance _draftGuidance = new();
 
     // ── Events ──────────────────────────────────────────────────────────
     public event Action<GpsCycleResult>? CycleCompleted;
@@ -249,6 +251,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
     {
         if (_isStarted) return;
         _isStarted = true;
+        _draftGuidance.Start();
+        if (_draftGuidance.StartupError.Length > 0)
+            _logger.LogWarning("{Message}", _draftGuidance.StartupError);
         _gpsService.GpsDataUpdated += OnGpsDataUpdated;
         _logger.LogInformation("GpsPipelineService started");
     }
@@ -258,6 +263,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (!_isStarted) return;
         _isStarted = false;
         _gpsService.GpsDataUpdated -= OnGpsDataUpdated;
+        _draftGuidance.Stop();
         _logger.LogInformation("GpsPipelineService stopped");
     }
 
@@ -271,7 +277,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
         {
             _autoSteerEngaged = engaged;
             // Reset guidance state when disengaging so we do global search on next engage
-            if (!engaged) _trackGuidanceState = null;
+            if (!engaged)
+            {
+                _trackGuidanceState = null;
+                ResetDraftController();
+            }
         }
     }
 
@@ -279,6 +289,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     {
         lock (_stateLock)
         {
+            bool passChanged = !ReferenceEquals(_activeTrack, track)
+                || _guidanceWorking.HowManyPathsAway != passNumber
+                || Math.Abs(_guidanceWorking.NudgeOffset - nudgeOffset) > 1e-9;
+            if (passChanged || track?.IsABLine != true) ResetDraftController();
             _activeTrack = track;
             _guidanceWorking.HowManyPathsAway = passNumber;
             _guidanceWorking.NudgeOffset = nudgeOffset;
@@ -346,6 +360,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
     public void SetDriftCompensation(double driftE, double driftN)
     {
         lock (_stateLock) { _driftE = driftE; _driftN = driftN; }
+    }
+
+    private void ResetDraftController()
+    {
+        _draftGuidance.Reset();
     }
 
     public void SetContourMode(bool on)
@@ -524,6 +543,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // The armed-but-not-executing case still re-plans cleanly below (#408).
         if (intents.GuidanceSnap.HasValue && !_youTurn.IsExecuting)
         {
+            ResetDraftController();
             // Phase D D4. IsHeadingSameWay is the cycle's view of whether the
             // tractor is aligned with the track direction. Snap "left" from
             // the driver's perspective means "decrement pass number when
@@ -551,6 +571,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // a turn already being driven is left alone.
         if (intents.GuidanceNudgeMeters != 0)
         {
+            ResetDraftController();
             double adjusted = _guidanceWorking.IsHeadingSameWay
                 ? intents.GuidanceNudgeMeters
                 : -intents.GuidanceNudgeMeters;
@@ -560,6 +581,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         }
         if (intents.GuidanceResetNudge)
         {
+            ResetDraftController();
             _guidanceWorking.NudgeOffset = 0;
             _trackGuidanceState = null;
             if (!_youTurn.IsExecuting) YouTurnStateMachine.DiscardPlannedTurn(_youTurn);
@@ -1123,6 +1145,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         {
             if (isYouTurnTriggered && youTurnPath != null && youTurnPath.Count > 0)
             {
+                ResetDraftController();
                 // YouTurn guidance — steer along turn path
                 // Use drifted local coordinates (not pos which has raw E=0,N=0)
                 var ytPos = pos with { Easting = driftedEasting, Northing = driftedNorthing };
@@ -1156,7 +1179,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 // Normal track guidance
                 var guidanceResult = CalculateTrackGuidance(
                     pos, track!, passNumber, nudgeOffset, driftedEasting, driftedNorthing, headingRad,
-                    isYouTurnTriggered);
+                    isYouTurnTriggered, autoSteerEngaged, committedLocalPlane ?? _cycleLocalPlane);
                 if (guidanceResult != null)
                 {
                     steerAngle = guidanceResult.Value.steerAngle;
@@ -1220,6 +1243,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                     hasGoal = true;
                 }
             }
+            if (nearestPass != _guidanceWorking.HowManyPathsAway) ResetDraftController();
             _guidanceWorking.HowManyPathsAway = nearestPass;
             passNumber = nearestPass;
         }
@@ -1493,11 +1517,22 @@ public sealed class GpsPipelineService : IGpsPipelineService
     // Guidance helpers (run on background thread, no Avalonia types)
     // ══════════════════════════════════════════════════════════════════════
 
+    private double GetContinuousDraftOffset(Position tractorPosition, Models.Track.Track track,
+        LocalPlane? localPlane, double tractorEasting, double tractorNorthing,
+        double nominalOffset, bool autoSteerEngaged, bool inYouTurn)
+    {
+        var tool = _configStore.Tool;
+        return _draftGuidance.Update(tractorPosition.Speed, tractorEasting, tractorNorthing,
+            track, localPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
+            _isReverse, inYouTurn, tool.ImplementGpsAntennaForeAft,
+            tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters);
+    }
+
     private (double steerAngle, double xte, double goalE, double goalN, string? statusMessage)?
         CalculateTrackGuidance(
             Position currentPosition, Models.Track.Track track, int passNumber, double nudgeOffset,
             double driftedEasting, double driftedNorthing, double headingRad,
-            bool isYouTurnTriggered)
+            bool isYouTurnTriggered, bool autoSteerEngaged, LocalPlane? toolLocalPlane)
     {
         var config = _configStore;
 
@@ -1510,7 +1545,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // Calculate parallel offset
         double widthMinusOverlap = config.ActualToolWidth - config.Tool.Overlap;
-        double distAway = widthMinusOverlap * passNumber + nudgeOffset;
+        double nominalOffset = widthMinusOverlap * passNumber + nudgeOffset;
+        double draftOffset = GetContinuousDraftOffset(currentPosition, track,
+            toolLocalPlane, driftedEasting, driftedNorthing, nominalOffset,
+            autoSteerEngaged, isYouTurnTriggered);
+        double distAway = nominalOffset + draftOffset;
 
         if (_cycleCounter % 50 == 0)
         {

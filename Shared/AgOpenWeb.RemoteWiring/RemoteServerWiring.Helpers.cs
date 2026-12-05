@@ -135,6 +135,10 @@ public static partial class RemoteServerWiring
             case "tool.offset": if (D(out var t8)) tool.Offset = t8; return;
             case "tool.overlap": if (D(out var t9)) tool.Overlap = t9; return;
             case "tool.trailingToolToPivotLength": if (D(out var t10)) tool.TrailingToolToPivotLength = t10; return;
+            case "tool.continuousDraftEnabled": tool.ContinuousDraftEnabled = B(); return;
+            case "tool.implementGpsAntennaForeAft": if (D(out var td1)) tool.ImplementGpsAntennaForeAft = td1; return;
+            case "tool.implementGpsAntennaRight": if (D(out var td2)) tool.ImplementGpsAntennaRight = td2; return;
+            case "tool.draftMaximumOffsetMeters": if (D(out var td3)) tool.DraftMaximumOffsetMeters = td3; return;
             case "tool.slowSpeedCutoff": if (D(out var t11)) tool.SlowSpeedCutoff = t11; return;
             case "tool.coverageMargin": if (D(out var t12)) tool.CoverageMargin = t12; return;
             case "tool.defaultSectionWidth": if (D(out var t13)) tool.DefaultSectionWidth = t13; return;

@@ -107,6 +107,37 @@ public class ToolConfig : ObservableObject
         set => SetProperty(ref _trailingToolToPivotLength, value);
     }
 
+    private bool _continuousDraftEnabled;
+    /// <summary>Enable continuous straight-pass feedback using implement GPS.</summary>
+    public bool ContinuousDraftEnabled
+    {
+        get => _continuousDraftEnabled;
+        set => SetProperty(ref _continuousDraftEnabled, value);
+    }
+
+    // Antenna location measured from the implement's working point.
+    private double _implementGpsAntennaForeAft;
+    public double ImplementGpsAntennaForeAft
+    {
+        get => _implementGpsAntennaForeAft;
+        set => SetProperty(ref _implementGpsAntennaForeAft, Math.Clamp(value, -20, 20));
+    }
+
+    private double _implementGpsAntennaRight;
+    public double ImplementGpsAntennaRight
+    {
+        get => _implementGpsAntennaRight;
+        set => SetProperty(ref _implementGpsAntennaRight, Math.Clamp(value, -10, 10));
+    }
+
+    private double _draftMaximumOffsetMeters = 1.0;
+    /// <summary>Maximum additional guidance-line offset used by the draft controller.</summary>
+    public double DraftMaximumOffsetMeters
+    {
+        get => _draftMaximumOffsetMeters;
+        set => SetProperty(ref _draftMaximumOffsetMeters, Math.Clamp(value, 0.1, 3.0));
+    }
+
     // ISO 11783 hitch/coupling type code (-1 = not available, 0 = unknown/default,
     // 1..10 = specific ISO coupling standards). Stored as the ISO integer; the UI
     // shows the text description. Informational metadata for now (export/PGN).

@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+using System;
+using AgOpenWeb.Models;
+using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Track;
+using TrackModel = AgOpenWeb.Models.Track.Track;
+
+namespace AgOpenWeb.Services.DraftCompensation;
+
+/// <summary>Owns implement-GPS acquisition and continuous straight-pass correction.</summary>
+public sealed class ContinuousDraftGuidance : IDisposable
+{
+    private readonly object _gate = new();
+    private readonly ContinuousDraftController _controller = new();
+    private readonly ImplementGpsUdpReceiver _receiver = new();
+    private DateTime _lastFixProcessedUtc;
+    private bool _contextReady;
+    private TrackModel? _trackContext;
+    private LocalPlane? _planeContext;
+    private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext;
+
+    public string StartupError => _receiver.StartupError;
+
+    public void Start() => _receiver.Start();
+
+    public void Stop()
+    {
+        _receiver.Stop();
+        Reset();
+    }
+
+    public void Reset()
+    {
+        lock (_gate) ResetCore();
+    }
+
+    public double Update(double tractorSpeedMetersPerSecond, double tractorEasting, double tractorNorthing,
+        TrackModel track, LocalPlane? localPlane, double selectedLineOffset,
+        bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
+        double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters)
+    {
+        ImplementGpsFix? fix = _receiver.LatestFix;
+        double fixAge = fix == null ? double.PositiveInfinity : (DateTime.UtcNow - fix.ReceivedUtc).TotalSeconds;
+        bool eligible = enabled && autoSteerEngaged && track.IsABLine && !reversing && !inTurn
+            && localPlane != null && fix != null && fix.FixQuality == 4
+            && fixAge >= -0.2 && fixAge <= 1.25
+            && tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7
+            && track.Points.Count >= 2;
+
+        lock (_gate)
+        {
+            if (!eligible)
+            {
+                ResetCore();
+                return 0;
+            }
+
+            bool changed = _contextReady
+                && (!ReferenceEquals(_trackContext, track)
+                    || !ReferenceEquals(_planeContext, localPlane)
+                    || Math.Abs(_lineOffsetContext - selectedLineOffset) > 1e-9
+                    || Math.Abs(_foreAftContext - antennaForeAftMeters) > 1e-9
+                    || Math.Abs(_rightContext - antennaRightMeters) > 1e-9
+                    || Math.Abs(_limitContext - maximumOffsetMeters) > 1e-9);
+            if (changed) ResetCore();
+            if (!_contextReady)
+            {
+                _trackContext = track;
+                _planeContext = localPlane;
+                _lineOffsetContext = selectedLineOffset;
+                _foreAftContext = antennaForeAftMeters;
+                _rightContext = antennaRightMeters;
+                _limitContext = maximumOffsetMeters;
+                _contextReady = true;
+            }
+
+            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return _controller.AppliedOffsetMeters;
+
+            var geographic = localPlane!.ConvertWgs84ToGeoCoord(new Wgs84(fix.Latitude, fix.Longitude));
+            double workEast = geographic.Easting;
+            double workNorth = geographic.Northing;
+            if (Math.Abs(antennaForeAftMeters) > 0.001 || Math.Abs(antennaRightMeters) > 0.001)
+            {
+                if (!fix.HeadingDegrees.HasValue)
+                {
+                    ResetCore();
+                    return 0;
+                }
+                double heading = fix.HeadingDegrees.Value * Math.PI / 180.0;
+                workEast -= Math.Sin(heading) * antennaForeAftMeters + Math.Cos(heading) * antennaRightMeters;
+                workNorth -= Math.Cos(heading) * antennaForeAftMeters - Math.Sin(heading) * antennaRightMeters;
+            }
+
+            double distanceToTractor = Math.Sqrt(
+                (workEast - tractorEasting) * (workEast - tractorEasting)
+                + (workNorth - tractorNorthing) * (workNorth - tractorNorthing));
+            if (!double.IsFinite(distanceToTractor) || distanceToTractor > 100)
+            {
+                ResetCore();
+                return 0;
+            }
+
+            if (!TryGetSignedTrackError(track, workEast, workNorth, out double signedError))
+            {
+                ResetCore();
+                return 0;
+            }
+
+            double targetError = signedError - selectedLineOffset;
+            double responseSeconds = Math.Clamp(distanceToTractor
+                / Math.Max(0.7, tractorSpeedMetersPerSecond), 1.0, 12.0);
+            if (!double.IsFinite(targetError))
+            {
+                ResetCore();
+                return 0;
+            }
+
+            _lastFixProcessedUtc = fix.ReceivedUtc;
+            return _controller.Update(fix.ReceivedUtc, targetError, responseSeconds,
+                maximumOffsetMeters, eligible: true);
+        }
+    }
+
+    private static bool TryGetSignedTrackError(TrackModel track, double east, double north, out double error)
+    {
+        error = 0;
+        double closestSquared = double.PositiveInfinity;
+        bool found = false;
+        for (int i = 0; i < track.Points.Count - 1; i++)
+        {
+            Vec3 a = track.Points[i];
+            Vec3 b = track.Points[i + 1];
+            double dx = b.Easting - a.Easting;
+            double dy = b.Northing - a.Northing;
+            double lengthSquared = dx * dx + dy * dy;
+            if (!double.IsFinite(lengthSquared) || lengthSquared < 1e-8) continue;
+
+            double along = Math.Clamp(((east - a.Easting) * dx + (north - a.Northing) * dy)
+                / lengthSquared, 0, 1);
+            double fromE = east - (a.Easting + along * dx);
+            double fromN = north - (a.Northing + along * dy);
+            double distanceSquared = fromE * fromE + fromN * fromN;
+            if (distanceSquared >= closestSquared) continue;
+
+            closestSquared = distanceSquared;
+            double length = Math.Sqrt(lengthSquared);
+            error = ((east - a.Easting) * dy - (north - a.Northing) * dx) / length;
+            found = true;
+        }
+        return found && double.IsFinite(error);
+    }
+
+    private void ResetCore()
+    {
+        _controller.Reset();
+        _lastFixProcessedUtc = default;
+        _contextReady = false;
+        _trackContext = null;
+        _planeContext = null;
+    }
+
+    public void Dispose() => Stop();
+}
