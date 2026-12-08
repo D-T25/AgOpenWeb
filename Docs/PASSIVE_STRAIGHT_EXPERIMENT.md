@@ -37,3 +37,20 @@ this revision reduced mean working-point RMS versus the preceding experiment in
 Full-window RMS uses seconds 30–180; the dropout check also verified return to
 zero correction with stale fixes. The simulation adapter runs the production
 controller and tilt projection, not a real GNSS receiver or live steering hardware.
+
+## Alternating draft refinement
+
+When the residual and learned offset point the same way, the old offset is
+contributing to the error. With persistent evidence, the controller now backs
+that offset out faster. It retains steady correction near the line and reduces
+the extra response for slow GNSS fixes. Offset and slew caps are unchanged.
+
+In a matched 20-scenario, 10-seed comparison with the prior tilt-enabled version
+(400 trajectories), standard alternating-draft RMS improved from 12.73 to 9.22 cm
+in all 10 pairs. The seven additional alternating-draft cases also improved,
+including faster/slower travel, shorter/longer patches, a sidehill and delayed
+2 Hz fixes. The standard steady-draft case was essentially unchanged
+(1.70 vs. 1.69 cm). Some non-alternating cases increased slightly; the largest
+increase was 0.42 cm in the slower constant-slope case. These are simulation
+results, not an on-tractor validation. Very short patches still produce more
+error because the tractor and implement take time to respond.

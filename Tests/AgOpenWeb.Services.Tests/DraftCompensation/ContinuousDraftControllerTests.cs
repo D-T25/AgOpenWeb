@@ -64,6 +64,32 @@ public sealed class ContinuousDraftControllerTests
     }
 
     [Test]
+    public void WrongWayBiasUnwindsWithoutRaisingTheSlewCap()
+    {
+        var controller = new ContinuousDraftController();
+        DateTime t = Epoch;
+        double applied = 0;
+        for (int i = 0; i < 100; i++, t = t.AddSeconds(0.2))
+            applied = controller.Update(t, 0.12, 4, 1.0, true);
+        double originalBias = controller.BiasMeters;
+        Assert.That(originalBias, Is.LessThan(-0.30));
+
+        // A few isolated noisy fixes of the opposite sign must not dump the
+        // retained counter-draft. A sustained departure must let it unwind.
+        applied = controller.Update(t, -0.12, 4, 1.0, true);
+        Assert.That(controller.BiasMeters, Is.EqualTo(originalBias).Within(0.02));
+        for (int i = 0; i < 20; i++)
+        {
+            t = t.AddSeconds(0.2);
+            double next = controller.Update(t, -0.12, 4, 1.0, true);
+            Assert.That(Math.Abs(next - applied), Is.LessThanOrEqualTo(0.0400001));
+            Assert.That(Math.Abs(next), Is.LessThanOrEqualTo(1));
+            applied = next;
+        }
+        Assert.That(controller.BiasMeters - originalBias, Is.GreaterThan(0.20));
+    }
+
+    [Test]
     public void DecoderReadsPaogiPositionAndRejectsBadChecksum()
     {
         string sentence = WithChecksum("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,2.5,0,0");

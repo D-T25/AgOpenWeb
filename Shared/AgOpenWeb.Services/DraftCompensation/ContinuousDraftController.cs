@@ -89,6 +89,18 @@ public sealed class ContinuousDraftController
         double acceleration = 1 + 1.8 * Clamp((agreedResidual - 0.022) / 0.10, 0, 1);
         double integrand = Math.Abs(_filteredError) < 0.005 ? 0 : _filteredError;
         double biasStep = -kp / (2.0 * tau) * Clamp(integrand, -0.25, 0.25) * dt * acceleration;
+        // A bias with the same sign as the residual is pulling toward the error.
+        // Let it decay during sustained reversal instead of waiting for the
+        // integrator alone to undo it. Keep the learned offset when centered.
+        if (_bias * _filteredError > 0)
+        {
+            double outwardRate = Math.Sign(_filteredError) * _filteredRate;
+            double trendWeight = Clamp((outwardRate + 0.012) / 0.024, 0, 1);
+            // A slow fix stream gets less extra response to a noisy rate estimate.
+            double sampleWeight = Clamp((0.55 - dt) / 0.30, 0.30, 1);
+            double errorWeight = Clamp((agreedResidual - 0.018) / 0.07, 0, 1);
+            biasStep -= _bias * Math.Min(1, 0.30 * trendWeight * sampleWeight * dt * errorWeight);
+        }
         bool saturatedAndPushingOut = (demand <= -limit && biasStep < 0)
             || (demand >= limit && biasStep > 0);
         if (!saturatedAndPushingOut)
