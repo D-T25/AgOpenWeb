@@ -1525,7 +1525,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         return _draftGuidance.Update(tractorPosition.Speed, tractorEasting, tractorNorthing,
             track, localPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
             _isReverse, inYouTurn, tool.ImplementGpsAntennaForeAft,
-            tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters);
+            tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters, tool.ImplementGpsAntennaHeight);
     }
 
     private (double steerAngle, double xte, double goalE, double goalN, string? statusMessage)?

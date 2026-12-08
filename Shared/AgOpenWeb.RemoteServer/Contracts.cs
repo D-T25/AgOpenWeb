@@ -421,7 +421,7 @@ public record ToolConfigDto(
     bool IsSteerSwitchEnabled, bool IsSteerSwitchManualSections,
     double TotalWidth,
     bool ContinuousDraftEnabled, double ImplementGpsAntennaForeAft,
-    double ImplementGpsAntennaRight, double DraftMaximumOffsetMeters);
+    double ImplementGpsAntennaRight, double ImplementGpsAntennaHeight, double DraftMaximumOffsetMeters);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary);

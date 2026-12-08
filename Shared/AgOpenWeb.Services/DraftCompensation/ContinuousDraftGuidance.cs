@@ -12,12 +12,21 @@ public sealed class ContinuousDraftGuidance : IDisposable
 {
     private readonly object _gate = new();
     private readonly ContinuousDraftController _controller = new();
-    private readonly ImplementGpsUdpReceiver _receiver = new();
+    private readonly ImplementGpsUdpReceiver _receiver;
+    private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
     private bool _contextReady;
     private TrackModel? _trackContext;
     private LocalPlane? _planeContext;
-    private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext;
+    private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
+
+    public ContinuousDraftGuidance() : this(new ImplementGpsUdpReceiver(), () => DateTime.UtcNow) { }
+
+    internal ContinuousDraftGuidance(ImplementGpsUdpReceiver receiver, Func<DateTime> utcNow)
+    {
+        _receiver = receiver;
+        _utcNow = utcNow;
+    }
 
     public string StartupError => _receiver.StartupError;
 
@@ -37,12 +46,15 @@ public sealed class ContinuousDraftGuidance : IDisposable
     public double Update(double tractorSpeedMetersPerSecond, double tractorEasting, double tractorNorthing,
         TrackModel track, LocalPlane? localPlane, double selectedLineOffset,
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
-        double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters)
+        double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
+        double antennaHeightMeters = 0)
     {
         ImplementGpsFix? fix = _receiver.LatestFix;
-        double fixAge = fix == null ? double.PositiveInfinity : (DateTime.UtcNow - fix.ReceivedUtc).TotalSeconds;
+        double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
         bool eligible = enabled && autoSteerEngaged && track.IsABLine && !reversing && !inTurn
             && localPlane != null && fix != null && fix.FixQuality == 4
+            && double.IsFinite(antennaForeAftMeters) && double.IsFinite(antennaRightMeters)
+            && double.IsFinite(antennaHeightMeters) && antennaHeightMeters >= 0
             && fixAge >= -0.2 && fixAge <= 1.25
             && tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7
             && track.Points.Count >= 2;
@@ -61,7 +73,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
                     || Math.Abs(_lineOffsetContext - selectedLineOffset) > 1e-9
                     || Math.Abs(_foreAftContext - antennaForeAftMeters) > 1e-9
                     || Math.Abs(_rightContext - antennaRightMeters) > 1e-9
-                    || Math.Abs(_limitContext - maximumOffsetMeters) > 1e-9);
+                    || Math.Abs(_limitContext - maximumOffsetMeters) > 1e-9
+                    || Math.Abs(_heightContext - antennaHeightMeters) > 1e-9);
             if (changed) ResetCore();
             if (!_contextReady)
             {
@@ -71,6 +84,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 _foreAftContext = antennaForeAftMeters;
                 _rightContext = antennaRightMeters;
                 _limitContext = maximumOffsetMeters;
+                _heightContext = antennaHeightMeters;
                 _contextReady = true;
             }
 
@@ -79,16 +93,12 @@ public sealed class ContinuousDraftGuidance : IDisposable
             var geographic = localPlane!.ConvertWgs84ToGeoCoord(new Wgs84(fix.Latitude, fix.Longitude));
             double workEast = geographic.Easting;
             double workNorth = geographic.Northing;
-            if (Math.Abs(antennaForeAftMeters) > 0.001 || Math.Abs(antennaRightMeters) > 0.001)
+            if (!ImplementWorkingPoint.TryProject(workEast, workNorth, antennaForeAftMeters,
+                    antennaRightMeters, antennaHeightMeters, fix.HeadingDegrees, fix.RollDegrees,
+                    fix.HasDualHeading, out workEast, out workNorth))
             {
-                if (!fix.HeadingDegrees.HasValue)
-                {
-                    ResetCore();
-                    return 0;
-                }
-                double heading = fix.HeadingDegrees.Value * Math.PI / 180.0;
-                workEast -= Math.Sin(heading) * antennaForeAftMeters + Math.Cos(heading) * antennaRightMeters;
-                workNorth -= Math.Cos(heading) * antennaForeAftMeters - Math.Sin(heading) * antennaRightMeters;
+                ResetCore();
+                return 0;
             }
 
             double distanceToTractor = Math.Sqrt(

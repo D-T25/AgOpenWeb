@@ -130,6 +130,14 @@ public class ToolConfig : ObservableObject
         set => SetProperty(ref _implementGpsAntennaRight, Math.Clamp(value, -10, 10));
     }
 
+    private double _implementGpsAntennaHeight;
+    /// <summary>Vertical lever arm above the working point. Zero disables optional roll correction.</summary>
+    public double ImplementGpsAntennaHeight
+    {
+        get => _implementGpsAntennaHeight;
+        set => SetProperty(ref _implementGpsAntennaHeight, double.IsFinite(value) ? Math.Clamp(value, 0, 10) : 0);
+    }
+
     private double _draftMaximumOffsetMeters = 1.0;
     /// <summary>Maximum additional guidance-line offset used by the draft controller.</summary>
     public double DraftMaximumOffsetMeters

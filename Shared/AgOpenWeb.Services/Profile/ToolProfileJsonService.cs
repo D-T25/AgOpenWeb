@@ -130,6 +130,7 @@ public static class ToolProfileJsonService
                 ContinuousDraftEnabled = store.Tool.ContinuousDraftEnabled,
                 ImplementGpsAntennaForeAft = store.Tool.ImplementGpsAntennaForeAft,
                 ImplementGpsAntennaRight = store.Tool.ImplementGpsAntennaRight,
+                ImplementGpsAntennaHeight = store.Tool.ImplementGpsAntennaHeight,
                 DraftMaximumOffsetMeters = store.Tool.DraftMaximumOffsetMeters,
                 HitchType = store.Tool.HitchType,
                 IsToolTrailing = store.Tool.IsToolTrailing,
@@ -198,6 +199,7 @@ public static class ToolProfileJsonService
         store.Tool.ContinuousDraftEnabled = dto.Tool?.ContinuousDraftEnabled ?? false;
         store.Tool.ImplementGpsAntennaForeAft = dto.Tool?.ImplementGpsAntennaForeAft ?? 0.0;
         store.Tool.ImplementGpsAntennaRight = dto.Tool?.ImplementGpsAntennaRight ?? 0.0;
+        store.Tool.ImplementGpsAntennaHeight = dto.Tool?.ImplementGpsAntennaHeight ?? 0.0;
         store.Tool.DraftMaximumOffsetMeters = dto.Tool?.DraftMaximumOffsetMeters ?? 1.0;
         store.Tool.HitchType = dto.Tool?.HitchType ?? 0;
         store.Tool.IsToolTrailing = dto.Tool?.IsToolTrailing ?? false;
@@ -310,6 +312,7 @@ public static class ToolProfileJsonService
         public bool? ContinuousDraftEnabled { get; set; }
         public double? ImplementGpsAntennaForeAft { get; set; }
         public double? ImplementGpsAntennaRight { get; set; }
+        public double? ImplementGpsAntennaHeight { get; set; }
         public double? DraftMaximumOffsetMeters { get; set; }
         public int HitchType { get; set; }
         public bool IsToolTrailing { get; set; }

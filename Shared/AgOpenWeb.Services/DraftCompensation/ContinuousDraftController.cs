@@ -17,6 +17,7 @@ public sealed class ContinuousDraftController
     private DateTime _lastSampleUtc;
     private double _filteredError;
     private double _filteredRate;
+    private double _persistentError;
     private double _bias;
     private double _appliedOffset;
 
@@ -29,6 +30,7 @@ public sealed class ContinuousDraftController
         _lastSampleUtc = default;
         _filteredError = 0;
         _filteredRate = 0;
+        _persistentError = 0;
         _bias = 0;
         _appliedOffset = 0;
     }
@@ -72,14 +74,21 @@ public sealed class ContinuousDraftController
         double tau = Clamp(responseSeconds, 1.0, 12.0);
         double kp = 0.8;
         double kd = 0.6 * tau;
-        double proportional = -kp * _filteredError;
-        double damping = -kd * Clamp(_filteredRate, -0.5, 0.5);
+        // Smoothly reduce gain around the receiver's noise floor instead of toggling
+        // between tracking and a latched mode. Large errors retain full feedback.
+        double proportional = -kp * AttenuateNoise(_filteredError, 0.02);
+        double damping = -kd * AttenuateNoise(Clamp(_filteredRate, -0.5, 0.5), 0.012);
         double demand = _bias + proportional + damping;
 
-        // Build the steady counter-draft term slowly; keep it after the measured error
-        // reaches zero so the tractor can remain on the corrected implement path.
-        double biasStep = -kp / (2.0 * tau) * Clamp(_filteredError, -0.25, 0.25) * dt;
-        if (Math.Abs(_filteredError) < 0.005) biasStep = 0;
+        // A second low-pass checks that the residual has a durable sign. Ramp the bias
+        // learning gain continuously on real departures; don't accelerate on a spike
+        // or immediately after the residual crosses through zero.
+        _persistentError += (_filteredError - _persistentError) * dt / (0.9 + dt);
+        double agreedResidual = Math.Sign(_filteredError) == Math.Sign(_persistentError)
+            ? Math.Min(Math.Abs(_filteredError), Math.Abs(_persistentError)) : 0;
+        double acceleration = 1 + 1.8 * Clamp((agreedResidual - 0.022) / 0.10, 0, 1);
+        double integrand = Math.Abs(_filteredError) < 0.005 ? 0 : _filteredError;
+        double biasStep = -kp / (2.0 * tau) * Clamp(integrand, -0.25, 0.25) * dt * acceleration;
         bool saturatedAndPushingOut = (demand <= -limit && biasStep < 0)
             || (demand >= limit && biasStep > 0);
         if (!saturatedAndPushingOut)
@@ -90,6 +99,12 @@ public sealed class ContinuousDraftController
         _appliedOffset += Clamp(target - _appliedOffset, -maximumStep, maximumStep);
         _appliedOffset = Clamp(_appliedOffset, -limit, limit);
         return _appliedOffset;
+    }
+
+    private static double AttenuateNoise(double value, double noise)
+    {
+        double ratio = Math.Abs(value) / noise;
+        return value * (1 - 1 / (1 + ratio * ratio));
     }
 
     private static double Clamp(double value, double minimum, double maximum)

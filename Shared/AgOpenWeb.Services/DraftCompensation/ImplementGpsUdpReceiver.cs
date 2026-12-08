@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace AgOpenWeb.Services.DraftCompensation;
 
 public sealed record ImplementGpsFix(DateTime ReceivedUtc, double Latitude, double Longitude,
-    int FixQuality, double SpeedMetersPerSecond, double? HeadingDegrees, double RollDegrees,
+    int FixQuality, double SpeedMetersPerSecond, double? HeadingDegrees, double? RollDegrees,
     bool HasDualHeading);
 
 /// <summary>Accepts the implement's AgOpenGPS PANDA/PAOGI NMEA stream over UDP.</summary>
@@ -112,9 +112,12 @@ public sealed class ImplementGpsUdpReceiver : IDisposable
                 heading = rawHeading / 10.0;
         }
 
-        double roll = 0;
-        if (ReadNumber(fields, 13, out double rawRoll)) roll = dual ? rawRoll : rawRoll / 10.0;
-        if (!double.IsFinite(roll) || Math.Abs(roll) > 90) roll = 0;
+        double? roll = null;
+        if (ReadNumber(fields, 13, out double rawRoll))
+        {
+            double degrees = dual ? rawRoll : rawRoll / 10.0;
+            if (Math.Abs(degrees) <= 90) roll = degrees;
+        }
 
         fix = new ImplementGpsFix(DateTime.SpecifyKind(receivedUtc, DateTimeKind.Utc), latitude, longitude,
             quality, speedKnots * 0.514444, heading, roll, dual);
