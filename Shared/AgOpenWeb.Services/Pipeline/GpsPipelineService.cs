@@ -292,7 +292,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             bool passChanged = !ReferenceEquals(_activeTrack, track)
                 || _guidanceWorking.HowManyPathsAway != passNumber
                 || Math.Abs(_guidanceWorking.NudgeOffset - nudgeOffset) > 1e-9;
-            if (passChanged || track?.IsABLine != true) ResetDraftController();
+            if (passChanged) ResetDraftController();
             _activeTrack = track;
             _guidanceWorking.HowManyPathsAway = passNumber;
             _guidanceWorking.NudgeOffset = nudgeOffset;
@@ -1124,6 +1124,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (contourOn)
         {
             // Contour replaces the track: its line is the one shown and followed.
+            ResetDraftController();
             displayTrack = contourDisplay;
             baseTrack = null;
             if (contourSteer is { } cs)
@@ -1519,13 +1520,13 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     private double GetContinuousDraftOffset(Position tractorPosition, Models.Track.Track track,
         LocalPlane? localPlane, double tractorEasting, double tractorNorthing,
-        double nominalOffset, bool autoSteerEngaged, bool inYouTurn)
+        double nominalOffset, bool autoSteerEngaged, bool inYouTurn, IReadOnlyList<Vec3>? nominalCurve)
     {
         var tool = _configStore.Tool;
         return _draftGuidance.Update(tractorPosition.Speed, tractorEasting, tractorNorthing,
             track, localPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
             _isReverse, inYouTurn, tool.ImplementGpsAntennaForeAft,
-            tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters, tool.ImplementGpsAntennaHeight);
+            tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters, tool.ImplementGpsAntennaHeight, nominalCurve);
     }
 
     private (double steerAngle, double xte, double goalE, double goalN, string? statusMessage)?
@@ -1546,69 +1547,55 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // Calculate parallel offset
         double widthMinusOverlap = config.ActualToolWidth - config.Tool.Overlap;
         double nominalOffset = widthMinusOverlap * passNumber + nudgeOffset;
+        bool extendCurve = track.Points.Count > 2 && !track.IsClosed;
+        (Models.Track.Track Track, double Removed) BuildPass(double offset)
+        {
+            if (Math.Abs(offset) < 0.01 && !extendCurve) return (track, 0);
+            var (points, removed) = CurveProcessing.CreateOffsetCurveWithInfo(track.Points, offset);
+            if (extendCurve) points = CurveProcessing.ExtendCurveEnds(points);
+            return (new Models.Track.Track
+            {
+                Name = $"{track.Name} (path {passNumber})",
+                Points = points, Type = track.Type, IsVisible = true, IsActive = true,
+                IsClosed = track.IsClosed,
+            }, removed);
+        }
+
+        bool useCurve = config.Tool.ContinuousDraftEnabled && autoSteerEngaged
+            && !isYouTurnTriggered && !_isReverse && PassiveCurvePass.Supports(track);
+        // Measure the implement against the exact selected pass, not the recorded
+        // center path or the path already shifted by the controller.
+        var nominal = useCurve ? BuildPass(nominalOffset) : default;
         double draftOffset = GetContinuousDraftOffset(currentPosition, track,
             toolLocalPlane, driftedEasting, driftedNorthing, nominalOffset,
-            autoSteerEngaged, isYouTurnTriggered);
+            autoSteerEngaged, isYouTurnTriggered,
+            useCurve && nominal.Removed == 0 ? nominal.Track.Points : null);
         double distAway = nominalOffset + draftOffset;
+        var shifted = useCurve && draftOffset == 0 ? nominal : BuildPass(distAway);
+        // If the correction folds the inward offset onto itself, follow normal
+        // tractor guidance on the nominal pass instead and discard retained bias.
+        if (useCurve && draftOffset != 0 && (shifted.Removed > 0 || shifted.Track.Points.Count < 3))
+        {
+            ResetDraftController();
+            distAway = nominalOffset;
+            shifted = nominal;
+        }
+        Models.Track.Track currentTrack = shifted.Track;
 
         if (_cycleCounter % 50 == 0)
         {
             Console.WriteLine($"[Guidance] pass={passNumber} distAway={distAway:F1} pivot=({driftedEasting:F1},{driftedNorthing:F1}) h={headingRad*180/Math.PI:F1}");
         }
 
-        Models.Track.Track currentTrack;
         string? statusMessage = null;
-
-        // Curve tracks are extended along their (smoothed) end tangents so the STEERING
-        // line is the SAME extended curve the U-turn is built from. Otherwise the offset
-        // guidance line stops at the recorded curve's end and the tractor approaches at the
-        // curve's local heading, while the U-turn entry leg sits on the straight tangent
-        // extension — a heading step at the algorithm handoff (the entry "hunt"). Extending
-        // the steering line lets the tractor commit to the extension direction during the
-        // (smooth) approach instead. No-op for closed loops.
-        bool extendCurve = track.Points.Count > 2 && !track.IsClosed;
-
-        if (Math.Abs(distAway) < 0.01)
+        if (shifted.Removed > 10 && passNumber != _lastWarnedPathsAway
+            && (DateTime.Now - _lastCurveLimitWarning).TotalSeconds > 10)
         {
-            currentTrack = extendCurve
-                ? new Models.Track.Track
-                {
-                    Name = $"{track.Name} (path {passNumber})",
-                    Points = CurveProcessing.ExtendCurveEnds(track.Points),
-                    Type = track.Type, IsVisible = true, IsActive = true, IsClosed = track.IsClosed
-                }
-                : track;
-        }
-        else
-        {
-            var (offsetPoints, percentRemoved) = CurveProcessing.CreateOffsetCurveWithInfo(track.Points, distAway);
-            if (extendCurve) offsetPoints = CurveProcessing.ExtendCurveEnds(offsetPoints);
-
-            // Warn on tight curves
-            if (percentRemoved > 10 && passNumber != _lastWarnedPathsAway)
-            {
-                if ((DateTime.Now - _lastCurveLimitWarning).TotalSeconds > 10)
-                {
-                    _lastCurveLimitWarning = DateTime.Now;
-                    _lastWarnedPathsAway = passNumber;
-
-                    double minRadius = CurveProcessing.CalculateMinRadiusOfCurvature(track.Points);
-                    int maxPasses = CurveProcessing.CalculateMaxInwardPasses(track.Points, widthMinusOverlap);
-                    statusMessage = $"Curve too tight! {percentRemoved:F0}% removed. Max ~{maxPasses} inward passes (min radius: {minRadius:F1}m)";
-                }
-            }
-
-            currentTrack = new Models.Track.Track
-            {
-                Name = $"{track.Name} (path {passNumber})",
-                Points = offsetPoints,
-                Type = track.Type,
-                IsVisible = true,
-                IsActive = true,
-                // Preserve closed-loop flag so guidance wraps at the seam rather
-                // than treating an offset boundary loop as an open polyline (#422).
-                IsClosed = track.IsClosed
-            };
+            _lastCurveLimitWarning = DateTime.Now;
+            _lastWarnedPathsAway = passNumber;
+            double minRadius = CurveProcessing.CalculateMinRadiusOfCurvature(track.Points);
+            int maxPasses = CurveProcessing.CalculateMaxInwardPasses(track.Points, widthMinusOverlap);
+            statusMessage = $"Curve too tight! {shifted.Removed:F0}% removed. Max ~{maxPasses} inward passes (min radius: {minRadius:F1}m)";
         }
 
         if (_cycleCounter % 50 == 0 && currentTrack.Points.Count >= 2)

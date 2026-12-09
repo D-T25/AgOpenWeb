@@ -7,7 +7,7 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 
 namespace AgOpenWeb.Services.DraftCompensation;
 
-/// <summary>Owns implement-GPS acquisition and continuous straight-pass correction.</summary>
+/// <summary>Owns implement-GPS acquisition and continuous pass correction.</summary>
 public sealed class ContinuousDraftGuidance : IDisposable
 {
     private readonly object _gate = new();
@@ -47,11 +47,12 @@ public sealed class ContinuousDraftGuidance : IDisposable
         TrackModel track, LocalPlane? localPlane, double selectedLineOffset,
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
-        double antennaHeightMeters = 0)
+        double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null)
     {
         ImplementGpsFix? fix = _receiver.LatestFix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
-        bool eligible = enabled && autoSteerEngaged && track.IsABLine && !reversing && !inTurn
+        bool isCurve = PassiveCurvePass.Supports(track) && nominalCurve is { Count: >= 3 };
+        bool eligible = enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn
             && localPlane != null && fix != null && fix.FixQuality == 4
             && double.IsFinite(antennaForeAftMeters) && double.IsFinite(antennaRightMeters)
             && double.IsFinite(antennaHeightMeters) && antennaHeightMeters >= 0
@@ -110,13 +111,18 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 return 0;
             }
 
-            if (!TryGetSignedTrackError(track, workEast, workNorth, out double signedError))
+            double signedError;
+            bool projected = isCurve
+                ? PassiveCurvePass.TryError(nominalCurve!, track.IsClosed, tractorEasting, tractorNorthing,
+                    workEast, workNorth, distanceToTractor, out signedError)
+                : TryGetSignedTrackError(track, workEast, workNorth, out signedError);
+            if (!projected)
             {
                 ResetCore();
                 return 0;
             }
 
-            double targetError = signedError - selectedLineOffset;
+            double targetError = isCurve ? signedError : signedError - selectedLineOffset;
             double responseSeconds = Math.Clamp(distanceToTractor
                 / Math.Max(0.7, tractorSpeedMetersPerSecond), 1.0, 12.0);
             if (!double.IsFinite(targetError))

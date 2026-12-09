@@ -1,8 +1,9 @@
-# Experimental Passive guidance on straight passes
+# Experimental Passive guidance on straight and curved passes
 
 Use **Tool Config → Passive** in the web UI. Continuous correction is off by default.
-It requires engaged autosteer, a forward straight AB pass, and a recent implement RTK-fixed
-PANDA/PAOGI fix (UDP 19999). It is not active in reverse or during turns.
+It requires engaged autosteer, forward travel on a supported pass, and a recent implement
+RTK-fixed PANDA/PAOGI fix (UDP 19999). It is not active in reverse, during headland
+turns, or in live Contour mode.
 
 Enter the antenna's forward/right offsets measured from the implement's working point.
 For tilt compensation, also enter the vertical difference between the antenna and that
@@ -54,3 +55,17 @@ including faster/slower travel, shorter/longer patches, a sidehill and delayed
 increase was 0.42 cm in the slower constant-slope case. These are simulation
 results, not an on-tractor validation. Very short patches still produce more
 error because the tractor and implement take time to respond.
+
+## Saved curved passes
+
+The same Passive toggle also enables correction on saved curves, boundary curves
+and pivots. The working point is compared with the selected, uncorrected parallel
+pass, including its nudge, instead of the original recorded line or the already
+shifted steering line. The signed correction works in either travel direction.
+The straight AB controller, settings and projection are unchanged.
+
+Passive falls back to ordinary tractor guidance if the curve projection is
+ambiguous, the tractor and implement match widely separated parts of the same
+curve, or an inward offset makes the curve fold back on itself. A turn, reverse,
+pass change or invalid GPS clears retained correction, just as on straight passes.
+This is an experimental, offline-tested feature; no tractor validation yet.
