@@ -54,6 +54,7 @@ public partial class MainViewModel
         // that's the canonical system of record the display tick samples from.
         // For values not yet on State.Vehicle (RollDegrees), cache here.
         _latestRollDegrees = result.RollDegrees;
+        State.Backing = result.Backing;
 
         // Field data card: trip distance (#321).
         if (result.GpsValid) AccumulateTripDistance(result.Easting, result.Northing);

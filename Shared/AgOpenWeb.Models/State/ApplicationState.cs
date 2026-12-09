@@ -54,6 +54,12 @@ public class ApplicationState : ObservableObject
     public string BugReportStatus { get; set; } = string.Empty; // remote bug-report submit result (web-UI)
     public RecordedPathState RecordedPath { get; } = new();
     public BoundaryRecState BoundaryRec { get; } = new();
+    private BackingObservation? _backing;
+    public BackingObservation? Backing
+    {
+        get => System.Threading.Volatile.Read(ref _backing);
+        set => System.Threading.Volatile.Write(ref _backing, value);
+    }
     public UIState UI { get; } = new();
 
     // Global events
@@ -69,6 +75,7 @@ public class ApplicationState : ObservableObject
         YouTurn.Reset();
         RecordedPath.Reset();
         BoundaryRec.Reset();
+        Backing = null;
         // Field and Connections typically persist across field changes
         StateReset?.Invoke(this, EventArgs.Empty);
     }

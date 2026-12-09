@@ -80,6 +80,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly ILogger<GpsPipelineService> _logger;
     private readonly ConfigurationStore _configStore;
     private readonly ContinuousDraftGuidance _draftGuidance = new();
+    private Models.Track.Track? _backingTrack;
+    private LocalPlane? _backingPlane;
+    private long _backingContext;
+    private (double, double, double, double) _backingTrackEnds;
 
     // ── Events ──────────────────────────────────────────────────────────
     public event Action<GpsCycleResult>? CycleCompleted;
@@ -1329,6 +1333,28 @@ public sealed class GpsPipelineService : IGpsPipelineService
             }
         }
 
+        // Shadow display only. No result of this observation is read by guidance.
+        var backingPlane = replacementLocalPlane ?? committedLocalPlane ?? _cycleLocalPlane;
+        var backingEnds = track?.IsABLine == true
+            ? (track.Points[0].Easting, track.Points[0].Northing, track.Points[1].Easting, track.Points[1].Northing)
+            : default;
+        if (!ReferenceEquals(_backingTrack, track) || !ReferenceEquals(_backingPlane, backingPlane)
+            || _backingTrackEnds != backingEnds)
+        {
+            _backingTrack = track;
+            _backingPlane = backingPlane;
+            _backingTrackEnds = backingEnds;
+            _backingContext++;
+        }
+        var backing = BackingObservationBuilder.Create(_backingContext, DateTime.UtcNow,
+            data.Timestamp, track, backingPlane, hasActiveField, passNumber,
+            (_configStore.ActualToolWidth - _configStore.Tool.Overlap) * passNumber + nudgeOffset,
+            driftedEasting, driftedNorthing, pos.Heading, pos.Speed, _isReverse,
+            autoSteerEngaged || contourOn || isYouTurnTriggered || _headingFusion.IsChangingDirection,
+            data.IsValid && data.FixQuality == 4 && data.HasDualHeading && _configStore.Connections.IsDualGps
+                && !_configStore.Connections.AutoDualFix && !simulatorEnabled,
+            _draftGuidance.LatestImplementFix, _configStore.Vehicle, _configStore.Tool, driftE, driftN);
+
         // ── (13) Build immutable result ─────────────────────────────────
         var result = new GpsCycleResult
         {
@@ -1346,6 +1372,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             DifferentialAge = data.DifferentialAge,
             FixQuality = data.FixQuality,
             GpsValid = data.IsValid,
+            Backing = backing,
             SentenceType = data.SentenceType,
             SentenceHeading = _sentenceHeading,
             ImuValid = data.ImuValid,

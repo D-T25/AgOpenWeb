@@ -276,6 +276,17 @@ public sealed class RemoteServerHost
         var noStore = new[] { ("Cache-Control", "no-store") };
         server.MapGet("/", () => SimpleWebServer.Response.Text(ReadAsset("index.html"), "text/html", noStore));
         server.MapGet("/app.js", () => SimpleWebServer.Response.Text(ReadAsset("app.js"), "text/javascript", noStore));
+        server.MapGet("/back-into-pass.js", () => SimpleWebServer.Response.Text(ReadAsset("back-into-pass.js"), "text/javascript", noStore));
+        server.MapGet("/back-into-pass/status", () =>
+        {
+            var sample = state.Backing;
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (sample?.Status == "ready" &&
+                (now - sample.TractorMs is < -50 or > 450 || now - sample.ToolMs is < -50 or > 450))
+                sample = sample with { Status = "stale" };
+            return SimpleWebServer.Response.Text(System.Text.Json.JsonSerializer.Serialize(
+                sample, BackingJsonContext.Default.BackingObservation), "application/json", noStore);
+        });
         server.MapGet("/transport.js", () => SimpleWebServer.Response.Text(ReadAsset("transport.js"), "text/javascript", noStore));
         // Translations (#143): the loader, and one JSON file per language (en.json is the
         // source Weblate reads). Filename-only (no path traversal); unknown names 404.

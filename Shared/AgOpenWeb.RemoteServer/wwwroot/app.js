@@ -915,6 +915,13 @@ function endMapTap() {
   if (abLabelEl) abLabelEl.classList.remove('show'); // #40 hide the A/B crosshair letter
   if (abDotLabelsEl) for (const s of abDotLabelsEl.children) s.style.display = 'none'; // + the dot letters
 }
+// Narrow bridge for the local-only backing preview. No guidance or host command.
+window.BackingMap = Object.freeze({
+  busy: () => mapTap !== null,
+  begin: cfg => startMapTap(cfg),
+  cancel: cfg => { if (mapTap === cfg) endMapTap(); },
+  line: (canvas, points) => strokePtsSk(canvas, points, false, SKP.next),
+});
 // True when the user is typing into a field — global hotkeys (tilt, sim drive) must not
 // fire then (e.g. typing "300" into the boundary offset shouldn't toggle 3D tilt on "3").
 function isTyping() {
@@ -6190,6 +6197,7 @@ function renderSkia(canvas, rp) {
     // short stub. Curves are >2 points and already host-extended, so they pass through unchanged.
     if (scene.guidanceLine) strokePtsSk(canvas, extendAbLine(scene.guidanceLine), false, SKP.guidance);
     drawFlagsSk(canvas, scene.flags);
+    window.BackingShadow?.drawMarker?.(canvas);
   }
   drawRecordingMarkersSk(canvas); // live recorded-path dots (independent of the Scene)
   drawBoundaryRecordingSk(canvas); // live drive-around boundary line + dots

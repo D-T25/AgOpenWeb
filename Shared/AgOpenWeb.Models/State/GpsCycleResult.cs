@@ -39,6 +39,7 @@ public record GpsCycleResult
     public bool IsReverse { get; init; }
     public bool IsDualHeadingMissing { get; init; }
     public bool GpsValid { get; init; }
+    public BackingObservation? Backing { get; init; }
 
     // Tool position
     public double ToolEasting { get; init; }

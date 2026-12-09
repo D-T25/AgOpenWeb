@@ -30,6 +30,9 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
     public string StartupError => _receiver.StartupError;
 
+    // Shared receiver, observation only; never changes controller state or eligibility.
+    internal ImplementGpsFix? LatestImplementFix => _receiver.LatestFix;
+
     public void Start() => _receiver.Start();
 
     public void Stop()

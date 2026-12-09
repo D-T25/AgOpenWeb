@@ -1193,6 +1193,23 @@
     .bp-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .bp-statlbl { font-size: 12px; color: var(--text-dim); }
     .bp-statval { font-size: 18px; font-weight: 700; }
+    #backing-panel {
+      position: fixed; z-index: 35; left: max(4rem, env(safe-area-inset-left)); bottom: 5rem;
+      width: min(23rem, calc(100vw - 8rem)); max-height: 70dvh; overflow: auto;
+      padding: .8rem; border-radius: 12px; background: #191f29; color: #f1f4fb;
+      border: 1px solid #61748d; box-shadow: 0 4px 20px #0007;
+    }
+    #backing-panel[hidden], #backing-readouts[hidden] { display: none; }
+    #backing-panel header, #backing-panel footer { display:flex; justify-content:space-between; gap:.5rem; align-items:center; }
+    #backing-panel button { color:inherit; border:1px solid #61748d; border-radius:7px; background:#2a3749; min-height:42px; padding:0 .85rem; }
+    #backing-panel button:disabled { opacity:.45; }
+    #backing-panel p { margin:.55rem 0; }
+    #backing-panel .backing-note { color:#b9c9dd; font-size:.82rem; }
+    #backing-status { font-weight:650; }
+    #backing-panel:is([data-state="no-room"],[data-state="stale"],[data-state="past"],[data-state="pull-forward"],[data-state="not-aligned"]) #backing-status { color:#ffc36b; }
+    #backing-readouts { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; }
+    #backing-readouts dt { font-size:.8rem; color:#b9c9dd; }
+    #backing-readouts dd { margin:.15rem 0 .35rem; font-size:1.15rem; font-variant-numeric:tabular-nums; }
   </style>
 </head>
 <body>
@@ -1742,6 +1759,7 @@
         <input id="tc-passive-limit" class="cfg-num" data-unit="m" data-key="tool.draftMaximumOffsetMeters" type="number" step="0.01" inputmode="decimal">
       </div>
       <p class="cfg-note">Experimental. Requires RTK-fixed implement GPS. Works on straight AB and saved curved passes, not headland turns or live Contour mode. Test in simulation before use.</p>
+      <button type="button" id="backing-open" class="dlg-btn">Back Into Pass Preview</button>
     </div>
     <button id="tc-save" class="ln-savebtn">Save Profile</button>
   </div>
@@ -2891,6 +2909,19 @@
       </div>
     </div>
   </div>
+  <aside id="backing-panel" hidden aria-label="Back Into Pass preview">
+    <header><strong>Back Into Pass</strong><button id="backing-close" type="button" aria-label="Close">✕</button></header>
+    <p class="backing-note">Display only. You steer and brake. Clearance is not checked.</p>
+    <p id="backing-track">No pass locked</p>
+    <p id="backing-status" role="status"></p>
+    <dl id="backing-readouts" hidden>
+      <div><dt>To start</dt><dd id="backing-range">—</dd></div>
+      <div><dt>Implement off line</dt><dd id="backing-xte">—</dd></div>
+      <div><dt>Hitch angle</dt><dd id="backing-hitch">—</dd></div>
+      <div><dt>Estimated room needed</dt><dd id="backing-estimate">—</dd></div>
+    </dl>
+    <footer><button id="backing-pick" type="button" disabled>Set Start</button><button id="backing-clear" type="button">Clear</button></footer>
+  </aside>
   <!-- CanvasKit (WASM Skia) — bundled locally, no CDN (offline in-cab). Defines
        CanvasKitInit; the renderer migration (Phase A/B) uses it for true 3D. -->
   <script src="/vendor/canvaskit.js"></script>
@@ -2898,5 +2929,6 @@
   <script src="/transport.js"></script>
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
+  <script src="/back-into-pass.js"></script>
 </body>
 </html>
