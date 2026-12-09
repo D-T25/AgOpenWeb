@@ -60,3 +60,10 @@ test('never reports lined up when only one axle or one heading is centered', () 
   assert.notEqual(offLine.state,'lined-up');
   assert.notEqual(offLine.state,'fit');
 });
+
+test('uncertain low-speed direction keeps the start mark while waiting for proof', () => {
+  const s=sample(), target=b.lockPass(s,0,0);
+  assert.equal(b.assess(sample({speed:.3,reverse:false,motionPending:true}),target).state,'direction-pending');
+  assert.equal(b.assess(sample({speed:.3,reverse:false,motionPending:false}),target).state,'forward');
+  assert.equal(b.assess(sample({speed:.85,reverse:true,motionPending:false}),target).state,'fit');
+});

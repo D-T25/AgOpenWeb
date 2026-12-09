@@ -6,4 +6,8 @@ public sealed record BackingObservation(string Status, long Context, long Tracto
     string Track, int Pass, double LineE, double LineN, double LineHeading,
     double TractorE, double TractorN, double TractorHeading, double ToolE, double ToolN,
     double ToolHeading, double Speed, bool Reverse, double Wheelbase, double RearToHitch,
-    double HitchToAxle, double AxleToWork);
+    double HitchToAxle, double AxleToWork)
+{
+    public bool MotionPending { get; init; }
+    public string TractorHeadingSource { get; init; } = "";
+}

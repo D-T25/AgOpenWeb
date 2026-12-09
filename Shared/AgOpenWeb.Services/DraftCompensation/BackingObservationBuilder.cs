@@ -4,6 +4,7 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Services.Interfaces;
 using TrackModel = AgOpenWeb.Models.Track.Track;
 
 namespace AgOpenWeb.Services.DraftCompensation;
@@ -11,10 +12,23 @@ namespace AgOpenWeb.Services.DraftCompensation;
 /// <summary>Side-effect-free construction of a live, timestamped backing observation.</summary>
 internal static class BackingObservationBuilder
 {
+    internal static (string Status, string Source) TractorInput(GpsData data,
+        ConnectionConfig config, IGpsHeadingFusionService heading, bool simulator)
+    {
+        if (simulator || !data.IsValid || data.FixQuality != 4) return ("tractor-rtk", "");
+        if (config.IsDualGps)
+            return data.HasDualHeading && !config.AutoDualFix ? ("ready", "dual") : ("tractor-heading", "");
+        if (data.HasDualHeading || !data.ImuValid || !double.IsFinite(data.ImuHeading)
+            || data.ImuHeading is < 0 or > 360)
+            return ("tractor-heading", "");
+        return heading.HasAnchoredImuHeading ? ("ready", "single-imu") : ("tractor-initialize", "");
+    }
+
     internal static BackingObservation Create(long context, DateTime utcNow, DateTime tractorTime,
         TrackModel? track, LocalPlane? plane, bool hasField, int pass, double offset,
         double e, double n, double heading, double speed, bool reverse, bool busy, bool reliableTractor,
-        ImplementGpsFix? fix, VehicleConfig vehicle, ToolConfig tool, double driftE, double driftN)
+        ImplementGpsFix? fix, VehicleConfig vehicle, ToolConfig tool, double driftE, double driftN,
+        string tractorError = "tractor-heading")
     {
         BackingObservation Empty(string code) =>
             new(code, context, 0, 0, "", pass, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
@@ -27,7 +41,7 @@ internal static class BackingObservationBuilder
             || vehicle.Wheelbase is < 1 or > 7 || h > 4 || l is < 2 or > 15
             || Math.Abs(tool.TrailingToolToPivotLength) >= l || speed < 0)
             return Empty("geometry");
-        if (!reliableTractor) return Empty("tractor-heading");
+        if (!reliableTractor) return Empty(tractorError);
         if (fix is not { FixQuality: 4, HasDualHeading: true, HeadingDegrees: double ih }
             || !Finite(ih))
             return Empty("implement-heading");
@@ -48,6 +62,7 @@ internal static class BackingObservationBuilder
         // Plausibility check: catches reversed body headings, wrong offsets, or a
         // receiver elsewhere in the yard. Not a replacement for physical calibration.
         double towToWork = l - tool.TrailingToolToPivotLength;
+        if (Math.Cos(th - it) <= 0) return Empty("pose-mismatch");
         double de = we - (e - h * Math.Sin(th) - towToWork * Math.Sin(it));
         double dn = wn - (n - h * Math.Cos(th) - towToWork * Math.Cos(it));
         if (de * de + dn * dn > .85 * .85) return Empty("pose-mismatch");

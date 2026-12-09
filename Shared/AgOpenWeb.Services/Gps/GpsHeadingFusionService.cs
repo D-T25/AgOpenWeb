@@ -73,6 +73,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private volatile bool _resetDirectionRequested;
     private double _gpsHeading;      // radians, last fix-to-fix heading
     private double _fixHeading;      // radians, the output
+    private bool _imuReferenceEstablished; // backing preview only; no influence on fusion output
     private double _imuGpsOffset;    // radians, IMU → GPS alignment
     private double _filteredDelta;   // radians, no-IMU reverse filter
     private bool _isReverseWithImu;
@@ -87,6 +88,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
     /// <summary>True while the vehicle is detected as reversing (#125).</summary>
     public bool IsReverse { get; private set; }
+
+    public bool HasAnchoredImuHeading => _isFirstHeadingSet && _imuReferenceEstablished && !_lastWasDual;
 
     /// <summary>True while a single antenna with no IMU can't yet tell whether the
     /// vehicle changed direction; AgOpenGPS stops steering meanwhile.</summary>
@@ -195,6 +198,7 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
                 DetectDualReverse(dual, easting, northing, con.DualReverseDistance);
                 _isFirstHeadingSet = _hasHeading = true;
                 _lastWasDual = true;
+                _imuReferenceEstablished = false;
                 _fixHeading = _gpsHeading = dual;
                 PushStep(easting, northing);
                 return Output(_fixHeading);
@@ -210,6 +214,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             if (speedKmh < StartSpeedKmh) _startFix = default;
             if (speedKmh < StartSpeedKmh || !TryStartHeading(easting, northing, imu))
                 return ByPass(gpsHeading, imu);
+            _imuReferenceEstablished = !hasDualHeading && imuValid && double.IsFinite(imuHeading)
+                && imuHeading is >= 0 and <= 360;
             return Output(_fixHeading);
         }
 

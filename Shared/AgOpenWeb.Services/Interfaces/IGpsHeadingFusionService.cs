@@ -48,6 +48,9 @@ public interface IGpsHeadingFusionService
     /// heading is flipped so it still points the way the vehicle faces.</summary>
     bool IsReverse { get; }
 
+    /// <summary>Read-only indication that single-GPS startup learned a real IMU reference.</summary>
+    bool HasAnchoredImuHeading => false;
+
     /// <summary>True while a single antenna with no IMU can't yet tell whether the
     /// vehicle changed direction (AgOpenGPS isChangingDirection).</summary>
     bool IsChangingDirection { get; }

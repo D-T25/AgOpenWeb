@@ -108,8 +108,9 @@
         target.geometry!==[sample.wheelbase,sample.rearToHitch,sample.hitchToAxle,sample.axleToWork].join('/'))
       return {state:'changed'};
     const m=measure(sample,target);
-    if (sample.speed>.18 && !sample.reverse) return {state:'forward',m};
     if (sample.speed>1.2) return {state:'speed',m};
+    if (sample.motionPending) return {state:'direction-pending',m};
+    if (sample.speed>.18 && !sample.reverse) return {state:'forward',m};
     const isAligned=aligned(m.error,m.tractorError,m.tool,m.tractor,m.beta);
     if (m.remaining<-.15) return {state:'past',m};
     if (m.remaining<=.20) return {state:isAligned?'at-mark':'not-aligned',m};
@@ -142,7 +143,10 @@ if (typeof document !== 'undefined') (() => {
     'manual-only':'Disengage autosteer and exit Contour or U-turn mode.',
     'unsupported-tool':'First version: non-articulated tractor and one trailing implement.',
     'geometry':'Check your wheelbase and hitch/implement measurements.',
-    'tractor-heading':'Waiting for RTK-fixed tractor dual heading.',
+    'tractor-rtk':'Waiting for real RTK-fixed tractor GPS.',
+    'tractor-heading':'Waiting for tractor IMU heading or configured dual heading.',
+    'tractor-initialize':'Drive straight forward first so single GPS can align the IMU heading.',
+    'direction-pending':'Checking travel direction. The start marker stays locked.',
     'implement-heading':'Waiting for RTK-fixed implement dual heading and configured antenna offsets.',
     'pose-mismatch':'GPS and hitch geometry disagree. Check headings and measurements.',
     'stale':'No fresh paired GPS data. Prediction paused.',
@@ -168,6 +172,9 @@ if (typeof document !== 'undefined') (() => {
     el('backing-track').textContent=target ?
       target.track+' · Pass '+target.pass+' (locked)' :
       sample?.status==='ready' ? sample.track+' · Pass '+sample.pass : 'No pass locked';
+    const src=sample?.tractorHeadingSource;
+    el('backing-sensors').textContent=src==='single-imu' ? 'Tractor: single GPS + IMU · Implement: dual GPS'
+      : src==='dual' ? 'Tractor and implement: dual GPS' : '';
     details.hidden=!a.m;
     if (a.m) {
       el('backing-range').textContent=fmtUnit(Math.abs(a.m.remaining),'m',1)+(a.m.remaining<0?' past':'');

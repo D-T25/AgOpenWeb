@@ -83,6 +83,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private Models.Track.Track? _backingTrack;
     private LocalPlane? _backingPlane;
     private long _backingContext;
+    private readonly BackingMotionProbe _backingMotion = new();
     private (double, double, double, double) _backingTrackEnds;
 
     // ── Events ──────────────────────────────────────────────────────────
@@ -1345,15 +1346,21 @@ public sealed class GpsPipelineService : IGpsPipelineService
             _backingPlane = backingPlane;
             _backingTrackEnds = backingEnds;
             _backingContext++;
+            _backingMotion.Reset();
         }
+        var backingTractor = BackingObservationBuilder.TractorInput(data, _configStore.Connections,
+            _headingFusion, simulatorEnabled);
         var backing = BackingObservationBuilder.Create(_backingContext, DateTime.UtcNow,
             data.Timestamp, track, backingPlane, hasActiveField, passNumber,
             (_configStore.ActualToolWidth - _configStore.Tool.Overlap) * passNumber + nudgeOffset,
             driftedEasting, driftedNorthing, pos.Heading, pos.Speed, _isReverse,
             autoSteerEngaged || contourOn || isYouTurnTriggered || _headingFusion.IsChangingDirection,
-            data.IsValid && data.FixQuality == 4 && data.HasDualHeading && _configStore.Connections.IsDualGps
-                && !_configStore.Connections.AutoDualFix && !simulatorEnabled,
-            _draftGuidance.LatestImplementFix, _configStore.Vehicle, _configStore.Tool, driftE, driftN);
+            backingTractor.Status == "ready", _draftGuidance.LatestImplementFix,
+            _configStore.Vehicle, _configStore.Tool, driftE, driftN, backingTractor.Status);
+        backing = _backingMotion.Apply(backing, posEasting, posNorthing) with
+        {
+            TractorHeadingSource = backingTractor.Source
+        };
 
         // ── (13) Build immutable result ─────────────────────────────────
         var result = new GpsCycleResult

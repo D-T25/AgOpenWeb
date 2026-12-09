@@ -18,9 +18,15 @@ check a swept footprint, or make braking decisions. Manual steering may
 follow a different path. Do not use the estimate to judge clearance.
 
 Requirements: tractor with a conventional steering axle, one trailing tool
-(no articulated tractor, mounted tool, or tow-between), working RTK-fixed
-dual-antenna heading on both receivers, and matching hitch and antenna geometry.
-Tractor heading source must be Dual without Auto Dual/Fix switching. Set tractor
+(no articulated tractor, mounted tool, or tow-between), RTK-fixed position
+on both receivers, dual-antenna heading from the implement, and matching hitch
+and antenna geometry. The tractor can use **single GPS plus IMU**: in Vehicle
+Configuration → GPS, leave **Dual GPS** off and drive straight forward first
+to let the existing heading fusion align the IMU. If the IMU was unavailable
+during startup, reset direction and repeat the forward alignment. A tractor
+with true dual heading and Auto Dual/Fix off is still supported. The preview
+confirms actual movement direction independently; it holds the mark while
+position changes are too small to distinguish forward from reverse. Set tractor
 wheelbase and rear axle to hitch pin. Set trailing hitch length from pin to the
 tool's effective axle, and tool-to-pivot offset from the axle to the working
 point (positive toward the tractor). Configure the implement antenna offsets in
