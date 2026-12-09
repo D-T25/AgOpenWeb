@@ -6,8 +6,12 @@ the tractor stopped, press **Set Start** and tap near the selected line where th
 implement should stop. The blue line and crossbar are the locked pass and
 start marker (they do not change tractor guidance). You drive, steer and brake.
 
-The card shows distance to the mark, actual implement cross-track error, and
-the angle between tractor and implement. It estimates whether a separate
+The card shows distance to the mark, separate tractor and implement cross-track
+errors, and the hitch angle. Both the tractor rear-axle center and the implement
+working point must be within 5 cm of the same locked line. Both body headings
+must be within 1.5° of the forward pass heading, and the hitch angle must also
+be within 1.5°. These are preview display thresholds, not field accuracy claims.
+The model uses these same finish checks and reserves room before the mark. It estimates whether a separate
 hitch-aware controller in a simple model could line the implement up before
 the mark. It does not steer, tell you the wheel angle, sense a clear route,
 check a swept footprint, or make braking decisions. Manual steering may

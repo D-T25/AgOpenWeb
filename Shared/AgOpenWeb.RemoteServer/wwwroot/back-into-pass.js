@@ -4,6 +4,12 @@
   'use strict';
   const rad = Math.PI / 180, wrap = h => Math.atan2(Math.sin(h), Math.cos(h));
   const cap = (x, a) => Math.max(-a, Math.min(a, x));
+  const crossTolerance = .05, headingTolerance = 1.5*rad;
+  function aligned(error, tractorError, tool, tractor, beta) {
+    return Math.abs(error)<=crossTolerance && Math.abs(tractorError)<=crossTolerance
+      && Math.abs(tool)<=headingTolerance && Math.abs(tractor)<=headingTolerance
+      && Math.abs(beta)<=headingTolerance;
+  }
   const sum = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
   const trn = a => a[0].map((_, i) => a.map(row => row[i]));
   const mult = (a, b) => { const cols = trn(b); return a.map(row => cols.map(col => sum(row, col))); };
@@ -53,6 +59,7 @@
   function measure(s,target) {
     const dE=s.toolE-target.e, dN=s.toolN-target.n;
     return {remaining:dE*target.de+dN*target.dn, error:dE*target.re+dN*target.rn,
+      tractorError:(s.tractorE-target.e)*target.re+(s.tractorN-target.n)*target.rn,
       tool:wrap(s.toolHeading-target.dir), tractor:wrap(s.tractorHeading-target.dir),
       beta:wrap(s.tractorHeading-s.toolHeading)};
   }
@@ -62,6 +69,9 @@
     let I=start.tool, T=start.tractor, steer=0, command=0, peak=Math.abs(start.beta);
     let x=start.error+h*Math.sin(T)+(L-work)*Math.sin(I);
     let y=start.remaining+h*Math.cos(T)+(L-work)*Math.cos(I);
+    // The two measured fixes need not exactly satisfy the model geometry.
+    // Do not advertise a fit by silently throwing away this tractor discrepancy.
+    const tractorResidual=Math.abs(start.tractorError-x);
     const hold=[];
     let straight=0, first=null;
     // Approximate command transfer/response and keep the driver's available
@@ -71,10 +81,10 @@
       const rem=y-h*Math.cos(T)-(L-work)*Math.cos(I);
       const beta=wrap(T-I);
       if (Math.abs(beta)>12*rad || Math.abs(I)>17*rad || Math.abs(X)>1) return null;
-      const ok=Math.abs(X)<.05 && Math.abs(I)<1.5*rad && Math.abs(beta)<1.5*rad;
+      const ok=aligned(X,Math.abs(x)+tractorResidual,I,T,beta);
       straight=ok?straight+1:0;
       if (straight>=10 && first===null) first=start.remaining-rem;
-      if (rem<=0) return straight>=10 && first!==null && first+.75<=start.remaining ? {first,peak,end:X} : null;
+      if (rem<=0) return straight>=10 && first!==null && first+.75<=start.remaining ? {first,peak,end:X,tractorEnd:x,tractorResidual} : null;
       if (k%4===0) {
         const axleError=X-work*Math.sin(I);
         hold.push({step:k+4,value:Math.atan(-wb*sum(gain,[axleError,I,beta]))});
@@ -100,13 +110,13 @@
     const m=measure(sample,target);
     if (sample.speed>.18 && !sample.reverse) return {state:'forward',m};
     if (sample.speed>1.2) return {state:'speed',m};
-    const aligned=Math.abs(m.error)<.05 && Math.abs(m.tool)<1.5*rad && Math.abs(m.beta)<1.5*rad;
+    const isAligned=aligned(m.error,m.tractorError,m.tool,m.tractor,m.beta);
     if (m.remaining<-.15) return {state:'past',m};
-    if (m.remaining<=.20) return {state:aligned?'at-mark':'not-aligned',m};
+    if (m.remaining<=.20) return {state:isAligned?'at-mark':'not-aligned',m};
     if (Math.abs(m.beta)>8*rad || Math.abs(m.tool)>6*rad || Math.abs(m.error)>.45)
       return {state:'pull-forward',m};
     if (m.remaining>30) return {state:'too-far',m};
-    if (aligned) return {state:'lined-up',m};
+    if (isAligned) return {state:'lined-up',m};
     const speed=sample.reverse ? Math.max(.35,sample.speed) : .55;
     const plans=presets.map(([q,r])=> {
       const k=feedback(sample.hitchToAxle,sample.rearToHitch,q,r);
@@ -143,10 +153,10 @@ if (typeof document !== 'undefined') (() => {
     'no-room':'Not enough room to line up in the model. Pull forward and reset.',
     'too-far':'Start is outside the 30 m preview range.',
     'past':'Past the start marker. Stop backing.',
-    'lined-up':'Lined up now. Check the marker and surroundings.',
-    'fit':'The model predicts alignment before the marker.',
-    'at-mark':'At the start marker and lined up. Stop backing.',
-    'not-aligned':'At the start marker but not lined up. Stop and reset.',
+    'lined-up':'Tractor and implement are on the line. Check the marker and surroundings.',
+    'fit':'The model predicts alignment for both before the marker.',
+    'at-mark':'Both are on the line at the start marker. Stop backing.',
+    'not-aligned':'At the marker, but the tractor and implement are not both lined up. Stop and reset.',
   };
   function draw() {
     const a=planner.assess(sample,target);
@@ -162,6 +172,8 @@ if (typeof document !== 'undefined') (() => {
     if (a.m) {
       el('backing-range').textContent=fmtUnit(Math.abs(a.m.remaining),'m',1)+(a.m.remaining<0?' past':'');
       el('backing-xte').textContent=fmtUnit(Math.abs(a.m.error)*100,'cm',1)+(a.m.error<-.005?' L':a.m.error>.005?' R':'');
+      el('backing-tractor-xte').textContent=fmtUnit(Math.abs(a.m.tractorError)*100,'cm',1)
+        +(a.m.tractorError<-.005?' L':a.m.tractorError>.005?' R':'');
       el('backing-hitch').textContent=(a.m.beta*180/Math.PI).toFixed(1)+'°';
       el('backing-estimate').textContent=a.plan ? fmtUnit(a.plan.first,'m',1) : '—';
     }
