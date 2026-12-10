@@ -421,10 +421,11 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             }
             else if (data.Length > 0 && (data[0] == (byte)'$' || data[0] == (byte)'#' || data[0] == (byte)'%'))
             {
-                // A '$' sentence or a Unicore '#'/'%' log: this is where the position comes
-                // from, so the RTCM corrections go back to this address (unicast on 2233) and
-                // Network IO names it.
-                MarkSourceSeen(SourceGpsNmea, remoteEndPoint);
+                // Keep UM982/Bynav implement NMEA from becoming the tractor's correction
+                // return address when both AiO boards share UDP 9999. The tractor's own GPS
+                // sentence remains the source used for RTCM forwarding and Network IO.
+                if (!AgOpenWeb.Services.DraftCompensation.ImplementGpsUdpReceiver.IsImplementDatagram(data))
+                    MarkSourceSeen(SourceGpsNmea, remoteEndPoint);
 
                 // Text NMEA sentence (starts with $)
                 // Fire event with PGN 0 to indicate NMEA text

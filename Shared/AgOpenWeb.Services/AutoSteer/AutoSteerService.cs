@@ -112,6 +112,9 @@ public class AutoSteerService : IAutoSteerService
     public event EventHandler<VehicleStateSnapshot>? StateUpdated;
     public event Action<string, int, bool>? HardwareMessageReceived;
 
+    /// <inheritdoc />
+    public event Action<byte[]>? ImplementGpsDatagramReceived;
+
     public bool IsEnabled => _isEnabled;
     public bool IsEngaged => _isEngaged;
     public bool IsInFreeDriveMode => _state.IsInFreeDriveMode;
@@ -575,6 +578,12 @@ public class AutoSteerService : IAutoSteerService
                 // owns timing now.
                 foreach (var line in GpsLines.Lines(datagram, source))
                 {
+                    if (AgOpenWeb.Services.DraftCompensation.ImplementGpsUdpReceiver.IsImplementSentence(line))
+                    {
+                        ImplementGpsDatagramReceived?.Invoke(line.ToArray());
+                        continue;
+                    }
+
                     bool parsed = NmeaParserServiceFast.TryParseIntoState(line, ref _state, _configStore, GpsEpochs, out var result);
                     GpsSentences.Record(line, result);
                     if (!parsed)

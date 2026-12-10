@@ -252,6 +252,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (_isStarted) return;
         _isStarted = true;
         _draftGuidance.Start();
+        _autoSteerService.ImplementGpsDatagramReceived += OnImplementGpsDatagramReceived;
         if (_draftGuidance.StartupError.Length > 0)
             _logger.LogWarning("{Message}", _draftGuidance.StartupError);
         _gpsService.GpsDataUpdated += OnGpsDataUpdated;
@@ -262,6 +263,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     {
         if (!_isStarted) return;
         _isStarted = false;
+        _autoSteerService.ImplementGpsDatagramReceived -= OnImplementGpsDatagramReceived;
         _gpsService.GpsDataUpdated -= OnGpsDataUpdated;
         _draftGuidance.Stop();
         _logger.LogInformation("GpsPipelineService stopped");
@@ -1528,6 +1530,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             _isReverse, inYouTurn, tool.ImplementGpsAntennaForeAft,
             tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters, tool.ImplementGpsAntennaHeight, nominalCurve);
     }
+
+    private void OnImplementGpsDatagramReceived(byte[] datagram)
+        => _draftGuidance.ProcessDatagram(datagram, DateTime.UtcNow);
 
     private (double steerAngle, double xte, double goalE, double goalN, string? statusMessage)?
         CalculateTrackGuidance(

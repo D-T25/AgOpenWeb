@@ -2,22 +2,25 @@
 
 Use **Tool Config → Passive** in the web UI. Continuous correction is off by default.
 It requires engaged autosteer, forward travel on a supported pass, and a recent implement
-RTK-fixed PANDA/PAOGI fix (UDP 19999). It is not active in reverse, during headland
+RTK-fixed fix (UDP 19999). Supported inputs are AiO `$PANDA`/`$PAOGI` and UM982/Bynav
+`$KSXT` or `$GGA`/`$GNS` + `$VTG` + `$HPR`. It is not active in reverse, during headland
 turns, or in live Contour mode.
 
 Enter the antenna's forward/right offsets measured from the implement's working point.
 For tilt compensation, also enter the vertical difference between the antenna and that
 working point with the implement level. A height of zero leaves tilt correction off and
 preserves compatibility with older tool profiles. A nonzero height requires valid heading
-and roll from the same dual-GNSS PAOGI fix. If unavailable, Passive correction pauses and
-clears the learned offset; tractor guidance itself is not switched off. Verify mount
+and roll from the same dual-GNSS fix (`$PAOGI`, `$KSXT`, or fixed `$HPR`). If unavailable,
+Passive correction pauses and clears the learned offset; tractor guidance itself is not
+switched off. Verify mount
 orientation and the receiver's roll sign before any field use.
 
 The controller softens feedback near the noise floor and increases its retained
 counter-draft learning gain on a persistent same-sign error. This does not raise the
 configured offset cap or the per-second slew limit. The controller and tilt geometry
 are independent of the older Passive code. Straight-line tests are simulated;
-there has been no tractor test or license determination for the complete application.
+there has been no tractor test. The rewritten passive source files are marked Apache-2.0;
+see [PASSIVE_GUIDANCE_README.md](PASSIVE_GUIDANCE_README.md) for licensing details.
 
 ## Simulation comparison
 

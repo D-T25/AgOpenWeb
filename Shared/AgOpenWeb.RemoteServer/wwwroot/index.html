@@ -1732,14 +1732,14 @@
       <div class="cfg-grid">
         <label for="tc-passive-enable">Continuous draft correction</label>
         <button id="tc-passive-enable" type="button" class="cfg-tgl" data-key="tool.continuousDraftEnabled"></button>
-        <label for="tc-passive-fore">Antenna forward (+) or rearward (−) of working point (<span class="u" data-unit="m"></span>)</label>
-        <input id="tc-passive-fore" class="cfg-num" data-unit="m" data-key="tool.implementGpsAntennaForeAft" type="number" step="0.01" inputmode="decimal">
-        <label for="tc-passive-right">Antenna right (+) or left (−) of working point (<span class="u" data-unit="m"></span>)</label>
-        <input id="tc-passive-right" class="cfg-num" data-unit="m" data-key="tool.implementGpsAntennaRight" type="number" step="0.01" inputmode="decimal">
-        <label for="tc-passive-height">Height above working point (<span class="u" data-unit="m"></span>). Set 0 to disable tilt compensation.</label>
-        <input id="tc-passive-height" class="cfg-num" data-unit="m" data-key="tool.implementGpsAntennaHeight" type="number" step="0.01" min="0" inputmode="decimal" title="Nonzero height requires valid dual GNSS heading and roll ($PAOGI) or Passive pauses.">
-        <label for="tc-passive-limit">Maximum line correction (<span class="u" data-unit="m"></span>)</label>
-        <input id="tc-passive-limit" class="cfg-num" data-unit="m" data-key="tool.draftMaximumOffsetMeters" type="number" step="0.01" inputmode="decimal">
+        <label for="tc-passive-fore">Antenna forward (+) or rearward (−) of working point (<span class="u" data-unit="mcm"></span>)</label>
+        <input id="tc-passive-fore" class="cfg-num" data-unit="mcm" data-key="tool.implementGpsAntennaForeAft" type="number" step="1" inputmode="decimal">
+        <label for="tc-passive-right">Antenna right (+) or left (−) of working point (<span class="u" data-unit="mcm"></span>)</label>
+        <input id="tc-passive-right" class="cfg-num" data-unit="mcm" data-key="tool.implementGpsAntennaRight" type="number" step="1" inputmode="decimal">
+        <label for="tc-passive-height">Height above working point (<span class="u" data-unit="mcm"></span>). Set 0 to disable tilt compensation.</label>
+        <input id="tc-passive-height" class="cfg-num" data-unit="mcm" data-key="tool.implementGpsAntennaHeight" type="number" step="1" min="0" inputmode="decimal" title="Nonzero height requires valid dual GNSS heading and roll ($PAOGI, $KSXT, or fixed $HPR) or Passive pauses.">
+        <label for="tc-passive-limit">Maximum line correction (<span class="u" data-unit="mcm"></span>)</label>
+        <input id="tc-passive-limit" class="cfg-num" data-unit="mcm" data-key="tool.draftMaximumOffsetMeters" type="number" step="1" inputmode="decimal">
       </div>
       <p class="cfg-note">Experimental. Requires RTK-fixed implement GPS. Works on straight AB and saved curved passes, not headland turns or live Contour mode. Test in simulation before use.</p>
     </div>

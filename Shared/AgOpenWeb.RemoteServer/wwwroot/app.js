@@ -114,6 +114,9 @@ let iHoldControl = false;
 const UNIT_DEFS = {
   m:   { metric: 'm',    imp: 'ft',  toImp: v => v * 3.280839895, fromImp: v => v / 3.280839895, dec: 2, impStep: 0.01 },
   cm:  { metric: 'cm',   imp: 'in',  toImp: v => v / 2.54,        fromImp: v => v * 2.54,        dec: 1, impStep: 0.1 },
+  // Passive geometry is stored in metres but operators configure it in cm/in.
+  mcm: { metric: 'cm',   imp: 'in',  toMetric: v => v * 100, fromMetric: v => v / 100,
+         toImp: v => v / 0.0254, fromImp: v => v * 0.0254, dec: 1, metricDec: 0, impStep: 0.1 },
   kmh: { metric: 'kph', imp: 'mph', toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 1, impStep: 0.1 },
   km:  { metric: 'km',   imp: 'mi',  toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 2, impStep: 0.01 },
   ha:  { metric: 'ha',   imp: 'ac',  toImp: v => v * 2.471053815, fromImp: v => v / 2.471053815, dec: 2, impStep: 0.01 },
@@ -122,14 +125,15 @@ const UNIT_DEFS = {
 // first frame arrives we assume metric (matches the host default).
 function isMetric() { return !statusBar || statusBar.isMetric !== false; }
 function unitLabel(u) { const d = UNIT_DEFS[u]; return d ? (isMetric() ? d.metric : d.imp) : (u || ''); }
-function toDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return (!d || isMetric()) ? v : d.toImp(v); }
-function fromDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return (!d || isMetric()) ? v : d.fromImp(v); }
+function toDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return !d ? v : (isMetric() ? (d.toMetric ? d.toMetric(v) : v) : d.toImp(v)); }
+function fromDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return !d ? v : (isMetric() ? (d.fromMetric ? d.fromMetric(v) : v) : d.fromImp(v)); }
 // Round a display value to the precision that unit deserves (2 dp for m/ft, 1 for
 // cm/in, …). Metric keeps the old 3-dp behaviour so stored values aren't truncated.
 function roundDisplay(v, u) {
   const d = UNIT_DEFS[u];
-  if (!d || isMetric()) return Math.round(v * 1000) / 1000;
-  const p = Math.pow(10, d.dec);
+  if (!d) return Math.round(v * 1000) / 1000;
+  const decimals = isMetric() ? (d.metricDec == null ? 3 : d.metricDec) : d.dec;
+  const p = Math.pow(10, decimals);
   return Math.round(v * p) / p;
 }
 // "12.3 ft" — value (metric in) + unit suffix, formatted for the active system.
@@ -163,16 +167,19 @@ function readUnitInput(inp) {
   const v = parseFloat(inp.value);
   if (!Number.isFinite(v)) return NaN;
   const u = inp.dataset.unit;
-  if (!u || isMetric()) return v;
+  if (!u) return v;
   const m = fromDisplayUnit(v, u);
-  return Number(inp.dataset.mstep || inp.getAttribute('step')) >= 1 ? Math.round(m) : Math.round(m * 1000) / 1000;
+  const d = UNIT_DEFS[u];
+  return isMetric() && d && !d.toMetric && Number(inp.dataset.mstep || inp.getAttribute('step')) >= 1
+    ? Math.round(m) : Math.round(m * 1000) / 1000;
 }
 // Fill a number input from a stored METRIC value, converting for display. A whole-unit
 // metric step means an integer-backed field (cm counts), so metric shows no decimals.
 function writeUnitInput(inp, metricVal) {
   const u = inp.dataset.unit;
   if (!u) { inp.value = Math.round(metricVal * 1000) / 1000; return; }
-  if (isMetric() && Number(inp.dataset.mstep || inp.getAttribute('step')) >= 1) { inp.value = Math.round(metricVal); return; }
+  const d = UNIT_DEFS[u];
+  if (isMetric() && d && !d.toMetric && Number(inp.dataset.mstep || inp.getAttribute('step')) >= 1) { inp.value = Math.round(metricVal); return; }
   inp.value = roundDisplay(toDisplayUnit(metricVal, u), u);
 }
 // Unit flips arrive on the Status frame (the host persists the setting, then echoes

@@ -32,6 +32,10 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
     public void Start() => _receiver.Start();
 
+    /// <summary>Accept a fix datagram handed off by the shared tractor GPS socket.</summary>
+    public void ProcessDatagram(ReadOnlySpan<byte> packet, DateTime receivedUtc)
+        => _receiver.ProcessDatagram(packet, receivedUtc);
+
     public void Stop()
     {
         _receiver.Stop();

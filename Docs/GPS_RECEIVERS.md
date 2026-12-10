@@ -11,13 +11,31 @@ bridge: the AiO board (building `$PANDA` / `$PAOGI`, or in passthrough), a Teens
 doing nothing but serial-to-UDP, or the HAT daemon. The app side is the same for all of
 them.
 
-The app listens on three UDP ports:
+The tractor-GPS app listens on three UDP ports:
 
 | Port | Use |
 |---|---|
 | 9999 | The module port: everything an AiO board sends, and a receiver with its own network port |
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
+
+Passive implement guidance has a separate UDP listener on **19999**. It accepts the
+implement's own AiO-style `$PANDA` or `$PAOGI` stream, or a UM982/Bynav `$KSXT` sentence or
+standard `$GGA`/`$GNS` + `$VTG` + `$HPR` set. `$KSXT` can also arrive on
+9999/2211/2222: the GPS ingest path diverts recognized `$KSXT` fixes away from tractor
+guidance. That lets a tractor AiO sending `$PANDA` and a drill AiO forwarding UM982 `$KSXT`
+share the normal module port. The tractor receiver should send `$PANDA` (as a single-antenna
+and IMU AiO does). The standard GGA/GNS + VTG + HPR set is accepted on the dedicated port
+19999; it is not automatically diverted from shared GPS ports because other tractor
+receivers can use the same standard sentences. UM981 `INSPVAX` is not currently supported by
+the implement receiver.
+
+The passive receiver uses a recent RTK-fixed fix (quality 4) and the receiver's heading.
+`$PAOGI`, `$KSXT`, and standard `$GGA` + `$VTG` + `$HPR` supply dual-antenna heading and
+roll. `$PANDA` supplies IMU heading and can be used when tilt correction is disabled; it
+cannot be used for nonzero antenna-height tilt correction. The extra lever-arm settings
+should be zeroed or measured from the antenna to the implement's working point. Confirm
+heading direction and roll sign before field use.
 
 The System Data card (Network IO → GPS → More) names the source as `address · port`.
 
@@ -33,6 +51,11 @@ For HAT, Teensy and ESP32 firmware that forwards a receiver's serial output:
    serial port unchanged. These are the RTCM corrections: datagrams of at most 512 bytes,
    at least 10 ms apart (`Plans/RTCM_FORWARDING_PLAN.md`), so a 1 KB buffer and a
    460800 baud link are enough.
+
+With two RTK receivers on the same subnet (for example, tractor AiO + drill AiO/UM982), turn
+on **Network IO → Broadcast corrections**. The default correction path unicasts to the most
+recent tractor GPS source; the broadcast option sends RTCM to the subnet broadcast address
+on 2233 so both AiO boards can forward corrections to their attached receivers.
 
 A bridge that batches an epoch's burst into one datagram is fine. A bridge that cuts a line
 across two datagrams is tolerated (the app joins the pieces) but it is a bug in the bridge;

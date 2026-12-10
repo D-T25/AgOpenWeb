@@ -29,14 +29,17 @@ public class GpsIngestTests
     private IGpsService _gps = null!;
     private AutoSteerService _steer = null!;
     private List<double> _published = null!;
+    private List<string> _implement = null!;
 
     [SetUp]
     public void SetUp()
     {
         _gps = Substitute.For<IGpsService>();
         _published = new List<double>();
+        _implement = new List<string>();
         _gps.When(g => g.UpdateGpsData(Arg.Any<GpsData>())).Do(ci => _published.Add(ci.Arg<GpsData>().CurrentPosition.Latitude));
         _steer = new AutoSteerService(Substitute.For<ITrackGuidanceService>(), Substitute.For<IUdpCommunicationService>(), _gps, new ConfigurationStore());
+        _steer.ImplementGpsDatagramReceived += bytes => _implement.Add(Encoding.ASCII.GetString(bytes));
         _steer.Start();
     }
 
@@ -78,6 +81,19 @@ public class GpsIngestTests
     {
         Feed(Panda(48.1) + "\r\n" + Panda(48.2) + "\r\n" + Panda(48.3) + "\r\n");
         Assert.That(_published, Is.EqualTo(new[] { 48.1, 48.2, 48.3 }).Within(1e-6));
+    }
+
+    [Test]
+    public void SharedModulePortRoutesUm982ToImplementAndPandaToTractor()
+    {
+        string ksxt = WithChecksum("KSXT,20261009001935.90,-97.18038977,48.59045030,57.6625,20.54,-1.10,0.00,3.60,0.00,3,3,27,31,0,0,0,0,0,0,,");
+        Feed(ksxt + "\r\n");
+        Assert.That(_implement, Is.EqualTo(new[] { ksxt }));
+        Assert.That(_published, Is.Empty, "UM982 implement fixes must not replace tractor position");
+
+        Feed(Panda(48.1));
+        Assert.That(_published, Has.Count.EqualTo(1));
+        Assert.That(_published[0], Is.EqualTo(48.1).Within(1e-6));
     }
 
     [Test]
