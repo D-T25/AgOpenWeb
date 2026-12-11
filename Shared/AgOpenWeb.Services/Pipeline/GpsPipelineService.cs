@@ -1182,7 +1182,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 // Normal track guidance
                 var guidanceResult = CalculateTrackGuidance(
                     pos, track!, passNumber, nudgeOffset, driftedEasting, driftedNorthing, headingRad,
-                    isYouTurnTriggered, autoSteerEngaged, committedLocalPlane ?? _cycleLocalPlane);
+                    isYouTurnTriggered, autoSteerEngaged, committedLocalPlane ?? _cycleLocalPlane,
+                    simulatorEnabled && data.SentenceType == GpsSentenceType.Simulator);
                 if (guidanceResult != null)
                 {
                     steerAngle = guidanceResult.Value.steerAngle;
@@ -1522,9 +1523,16 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     private double GetContinuousDraftOffset(Position tractorPosition, Models.Track.Track track,
         LocalPlane? localPlane, double tractorEasting, double tractorNorthing,
-        double nominalOffset, bool autoSteerEngaged, bool inYouTurn, IReadOnlyList<Vec3>? nominalCurve)
+        double nominalOffset, bool autoSteerEngaged, bool inYouTurn, IReadOnlyList<Vec3>? nominalCurve,
+        bool simulateImplementGps)
     {
         var tool = _configStore.Tool;
+        if (simulateImplementGps)
+        {
+            _draftGuidance.ProcessSimulatedFix(SimulatedImplementGps.Create(DateTime.UtcNow,
+                tractorPosition, tractorEasting, tractorNorthing,
+                tool.ImplementGpsAntennaForeAft, tool.ImplementGpsAntennaRight));
+        }
         return _draftGuidance.Update(tractorPosition.Speed, tractorEasting, tractorNorthing,
             track, localPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
             _isReverse, inYouTurn, tool.ImplementGpsAntennaForeAft,
@@ -1538,7 +1546,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
         CalculateTrackGuidance(
             Position currentPosition, Models.Track.Track track, int passNumber, double nudgeOffset,
             double driftedEasting, double driftedNorthing, double headingRad,
-            bool isYouTurnTriggered, bool autoSteerEngaged, LocalPlane? toolLocalPlane)
+            bool isYouTurnTriggered, bool autoSteerEngaged, LocalPlane? toolLocalPlane,
+            bool simulateImplementGps)
     {
         var config = _configStore;
 
@@ -1574,7 +1583,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         double draftOffset = GetContinuousDraftOffset(currentPosition, track,
             toolLocalPlane, driftedEasting, driftedNorthing, nominalOffset,
             autoSteerEngaged, isYouTurnTriggered,
-            useCurve && nominal.Removed == 0 ? nominal.Track.Points : null);
+            useCurve && nominal.Removed == 0 ? nominal.Track.Points : null, simulateImplementGps);
         double distAway = nominalOffset + draftOffset;
         var shifted = useCurve && draftOffset == 0 ? nominal : BuildPass(distAway);
         // If the correction folds the inward offset onto itself, follow normal

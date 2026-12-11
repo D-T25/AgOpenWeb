@@ -12,7 +12,7 @@ namespace AgOpenWeb.Services.DraftCompensation;
 
 public sealed record ImplementGpsFix(DateTime ReceivedUtc, double Latitude, double Longitude,
     int FixQuality, double SpeedMetersPerSecond, double? HeadingDegrees, double? RollDegrees,
-    bool HasDualHeading);
+    bool HasDualHeading, double? LocalEastingMeters = null, double? LocalNorthingMeters = null);
 
 /// <summary>Accepts implement AiO and UM982 NMEA streams over UDP.</summary>
 public sealed class ImplementGpsUdpReceiver : IDisposable
@@ -71,6 +71,15 @@ public sealed class ImplementGpsUdpReceiver : IDisposable
 
     public ImplementGpsFix? LatestFix => Volatile.Read(ref _latestFix);
     public string StartupError { get; private set; } = string.Empty;
+
+    /// <summary>Supply an already-projected synthetic fix from the built-in simulator.</summary>
+    public void ProcessSimulatedFix(ImplementGpsFix fix)
+    {
+        if (fix.LocalEastingMeters is not double east || !double.IsFinite(east)
+            || fix.LocalNorthingMeters is not double north || !double.IsFinite(north))
+            throw new ArgumentException("A simulated implement fix requires finite local coordinates.", nameof(fix));
+        Volatile.Write(ref _latestFix, fix);
+    }
 
     public void Start(int port = DefaultPort)
     {

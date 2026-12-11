@@ -36,6 +36,9 @@ public sealed class ContinuousDraftGuidance : IDisposable
     public void ProcessDatagram(ReadOnlySpan<byte> packet, DateTime receivedUtc)
         => _receiver.ProcessDatagram(packet, receivedUtc);
 
+    /// <summary>Feed a synthetic implement position for the built-in tractor simulator.</summary>
+    public void ProcessSimulatedFix(ImplementGpsFix fix) => _receiver.ProcessSimulatedFix(fix);
+
     public void Stop()
     {
         _receiver.Stop();
@@ -95,9 +98,18 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
             if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return _controller.AppliedOffsetMeters;
 
-            var geographic = localPlane!.ConvertWgs84ToGeoCoord(new Wgs84(fix.Latitude, fix.Longitude));
-            double workEast = geographic.Easting;
-            double workNorth = geographic.Northing;
+            double workEast, workNorth;
+            if (fix.LocalEastingMeters is double simulatedEast && fix.LocalNorthingMeters is double simulatedNorth)
+            {
+                workEast = simulatedEast;
+                workNorth = simulatedNorth;
+            }
+            else
+            {
+                var geographic = localPlane!.ConvertWgs84ToGeoCoord(new Wgs84(fix.Latitude, fix.Longitude));
+                workEast = geographic.Easting;
+                workNorth = geographic.Northing;
+            }
             if (!ImplementWorkingPoint.TryProject(workEast, workNorth, antennaForeAftMeters,
                     antennaRightMeters, antennaHeightMeters, fix.HeadingDegrees, fix.RollDegrees,
                     fix.HasDualHeading, out workEast, out workNorth))

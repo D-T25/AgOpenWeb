@@ -1,6 +1,6 @@
 # Passive Implement Guidance
 
-**Last updated: December 10, 2026**
+**Last updated: December 11, 2026**
 
 Experimental continuous implement draft correction for AgOpenWeb. This document describes
 the current branch implementation, its GPS connection, settings, operating gates, tests, and
@@ -16,6 +16,11 @@ Correction is off by default and shares the Tool Config **Passive** switch.
 The feature supports straight AB passes and supported saved curves. Curve correction
 compares against the selected parallel curve, including pass offset and nudge. The current
 work has not been validated on a tractor or drill.
+
+When the built-in simulator is active, AgOpenWeb supplies a virtual RTK-fixed implement GPS
+with dual heading and a known 20 cm right-side draft. This makes the correction visible
+without an implement receiver. The synthetic fix is used only with the built-in simulator;
+live operation continues to require implement GPS.
 
 ## GPS connection
 
@@ -117,9 +122,10 @@ dotnet test Tests/AgOpenWeb.Services.Tests/AgOpenWeb.Services.Tests.csproj \
   --filter 'FullyQualifiedName~DraftCompensation'
 ```
 
-At the last GPS support update, this suite passed **27 tests**. Coverage includes controller
+The focused suite passed **29 tests on December 11, 2026**. Coverage includes controller
 behavior, GPS freshness and quality gates, lever-arm and tilt projection, AiO decoding,
-UM982 `$KSXT`, UM982 `GGA`/`VTG`/`HPR` assembly, and a real loopback UDP receive test.
+UM982 `$KSXT`, UM982 `GGA`/`VTG`/`HPR` assembly, a real loopback UDP receive test, and the
+built-in simulated implement GPS.
 Simulation comparisons are documented in [PASSIVE_STRAIGHT_EXPERIMENT.md](PASSIVE_STRAIGHT_EXPERIMENT.md).
 
 These checks use generated fixes, captured field definitions, and simulated paths. They do
