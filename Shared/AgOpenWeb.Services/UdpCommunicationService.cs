@@ -531,9 +531,9 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             }
             else if (data.Length > 0 && (data[0] == (byte)'$' || data[0] == (byte)'#' || data[0] == (byte)'%'))
             {
-                // A '$' sentence or a Unicore '#'/'%' log: this is where the position comes
-                // from, so the RTCM corrections go back to this address (unicast on 2233) and
-                // Network IO names it.
+                // GPS received here is always tractor GPS. Implement GPS has a separate
+                // listener on UDP 9990, so its source cannot replace the tractor's
+                // correction return address on the shared network.
                 MarkSourceSeen(SourceGpsNmea, remoteEndPoint);
 
                 // Text NMEA sentence (starts with $)

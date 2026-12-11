@@ -110,6 +110,11 @@ body.fs-on #sb-role { margin-left: 75px; }
 /* Empty slot the canvas draws the steer bar into (steerBarSk), under the readout; its height
    is set by updateLightbarText, only in the steer-bar style. */
 #lb-steer { height: 0; flex: none; }
+#tool-lightbar-text { min-height: 12px; color: var(--text-2); font: 600 calc(10px * var(--hud-s)) system-ui,sans-serif;
+  text-align:center; text-shadow:0 1px 2px #000; pointer-events:none; }
+.rn-passive-icon { display:inline-flex; align-items:center; justify-content:center; width:calc(30px * var(--hud-s));
+  height:calc(30px * var(--hud-s)); border:2px solid currentColor; border-radius:50%; font-weight:800; }
+#rn-passive.active { color:#39FF6A; }
 #lb-row { position: relative; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 #lb-row:has(#tram-lights.show) { min-height: calc(34px * var(--hud-s)); }
 #lb {

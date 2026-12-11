@@ -95,4 +95,10 @@ if (rnRoot) {
   wireRn('rn-isobus', 'isobus.sectionControl'); // #312
   wireRn('rn-youturn', 'youturn.toggle');
   wireRn('rn-steer', 'autosteer.toggle');
+  const passive = document.getElementById('rn-passive');
+  passive.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!iHoldControl || !config || !config.tool) return;
+    cfgSend('tool.continuousDraftEnabled', config.tool.continuousDraftEnabled ? '0' : '1');
+  });
 }

@@ -80,6 +80,19 @@ public class GpsIngestTests
     }
 
     [Test]
+    public void SharedModulePortKeepsAllSentencesOnTractorPath()
+    {
+        string ksxt = WithChecksum("KSXT,20261009001935.90,-97.18038977,48.59045030,57.6625,20.54,-1.10,0.00,3.60,0.00,3,3,27,31,0,0,0,0,0,0,,");
+        Feed(ksxt + "\r\n");
+        Assert.That(_published, Has.Count.EqualTo(1), "Shared tractor GPS ports must treat all sentences as tractor GPS");
+        Assert.That(_published[0], Is.EqualTo(48.5904503).Within(1e-6));
+
+        Feed(Panda(48.1));
+        Assert.That(_published, Has.Count.EqualTo(2));
+        Assert.That(_published[1], Is.EqualTo(48.1).Within(1e-6));
+    }
+
+    [Test]
     public void The_same_sentences_give_the_same_fixes_however_they_were_chunked()
     {
         var sentences = new[] { Panda(48.1), Panda(48.2), Panda(48.3), Panda(48.4) };

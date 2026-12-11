@@ -66,6 +66,39 @@ public class GuidanceState : ObservableObject
         set => SetProperty(ref _crossTrackError, value);
     }
 
+    private double _implementCrossTrackError;
+    /// <summary>Implement GPS distance from its selected pass in metres (+ right).</summary>
+    public double ImplementCrossTrackError
+    {
+        get => _implementCrossTrackError;
+        set => SetProperty(ref _implementCrossTrackError, value);
+    }
+
+    private bool _implementGpsErrorValid;
+    /// <summary>Whether the implement lightbar currently has a valid GPS error value.</summary>
+    public bool ImplementGpsErrorValid
+    {
+        get => _implementGpsErrorValid;
+        set => SetProperty(ref _implementGpsErrorValid, value);
+    }
+
+    private bool _implementDualAttitudeUnavailable;
+    public bool ImplementDualAttitudeUnavailable
+    {
+        get => _implementDualAttitudeUnavailable;
+        set => SetProperty(ref _implementDualAttitudeUnavailable, value);
+    }
+
+    public void SetCycleDiagnostics(byte contourAhead, double contourAheadM, double implementCrossTrackError,
+        bool implementGpsErrorValid, bool implementDualAttitudeUnavailable)
+    {
+        ContourAhead = contourAhead;
+        ContourAheadM = contourAheadM;
+        ImplementCrossTrackError = implementCrossTrackError;
+        ImplementGpsErrorValid = implementGpsErrorValid;
+        ImplementDualAttitudeUnavailable = implementDualAttitudeUnavailable;
+    }
+
     private double _headingError;
     public double HeadingError
     {
@@ -228,6 +261,9 @@ public class GuidanceState : ObservableObject
         ToolPass = null;
         IsGuidanceActive = false;
         CrossTrackError = HeadingError = SteerAngle = 0;
+        ImplementCrossTrackError = 0;
+        ImplementGpsErrorValid = false;
+        ImplementDualAttitudeUnavailable = false;
         SteerAngleRaw = DistanceOffRaw = 0;
         PpIntegral = PpPivotDistanceError = PpPivotDistanceErrorLast = 0;
         PpCounter = 0;

@@ -145,6 +145,8 @@ let iHoldControl = false;
 const UNIT_DEFS = {
   m:   { metric: 'm',    imp: 'ft',  toImp: v => v * 3.280839895, fromImp: v => v / 3.280839895, dec: 2, impStep: 0.01 },
   cm:  { metric: 'cm',   imp: 'in',  toImp: v => v / 2.54,        fromImp: v => v * 2.54,        dec: 1, impStep: 0.1 },
+  draft: { metric: 'cm', imp: 'in', toMetric: v => v * 100, fromMetric: v => v / 100,
+    toImp: v => v * 100 / 2.54, fromImp: v => v * 2.54 / 100, dec: 1, impStep: 0.1 },
   kmh: { metric: 'kph', imp: 'mph', toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 1, impStep: 0.1 },
   km:  { metric: 'km',   imp: 'mi',  toImp: v => v * 0.621371192, fromImp: v => v / 0.621371192, dec: 2, impStep: 0.01 },
   ha:  { metric: 'ha',   imp: 'ac',  toImp: v => v * 2.471053815, fromImp: v => v / 2.471053815, dec: 2, impStep: 0.01 },
@@ -153,8 +155,8 @@ const UNIT_DEFS = {
 // first frame arrives we assume metric (matches the host default).
 function isMetric() { return !statusBar || statusBar.isMetric !== false; }
 function unitLabel(u) { const d = UNIT_DEFS[u]; return d ? (isMetric() ? d.metric : d.imp) : (u || ''); }
-function toDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return (!d || isMetric()) ? v : d.toImp(v); }
-function fromDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return (!d || isMetric()) ? v : d.fromImp(v); }
+function toDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return !d ? v : isMetric() ? (d.toMetric ? d.toMetric(v) : v) : d.toImp(v); }
+function fromDisplayUnit(v, u) { const d = UNIT_DEFS[u]; return !d ? v : isMetric() ? (d.fromMetric ? d.fromMetric(v) : v) : d.fromImp(v); }
 // Round a display value to the precision that unit deserves (2 dp for m/ft, 1 for
 // cm/in, …). Metric keeps the old 3-dp behaviour so stored values aren't truncated.
 function roundDisplay(v, u) {
@@ -194,7 +196,12 @@ function readUnitInput(inp) {
   const v = parseFloat(inp.value);
   if (!Number.isFinite(v)) return NaN;
   const u = inp.dataset.unit;
-  if (!u || isMetric()) return v;
+  if (!u) return v;
+  if (u === 'draft') {
+    const m = fromDisplayUnit(v, u);
+    return Math.round(m * 10000) / 10000;
+  }
+  if (isMetric()) return v;
   const m = fromDisplayUnit(v, u);
   return Number(inp.dataset.mstep || inp.getAttribute('step')) >= 1 ? Math.round(m) : Math.round(m * 1000) / 1000;
 }

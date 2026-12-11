@@ -17,6 +17,7 @@ using AgOpenWeb.Models.State;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
+using AgOpenWeb.Services.DraftCompensation;
 using AgOpenWeb.Services.Geometry;
 using AgOpenWeb.Services.Gps;
 using AgOpenWeb.Services.Headland;
@@ -56,6 +57,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly HeadlandStep _headlandStep;
     private readonly ILogger<GpsPipelineService> _logger;
     private readonly ConfigurationStore _configStore;
+    private readonly ContinuousDraftGuidance _draftGuidance = new();
 
     // ── Events ──────────────────────────────────────────────────────────
     public event Action<GpsCycleResult>? CycleCompleted;
@@ -180,6 +182,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
     {
         if (_isStarted) return;
         _isStarted = true;
+        _draftGuidance.Start();
+        if (_draftGuidance.StartupError.Length > 0)
+            _logger.LogWarning("{Message}", _draftGuidance.StartupError);
         _gpsService.GpsDataUpdated += OnGpsDataUpdated;
         _logger.LogInformation("GpsPipelineService started");
     }
@@ -189,6 +194,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (!_isStarted) return;
         _isStarted = false;
         _gpsService.GpsDataUpdated -= OnGpsDataUpdated;
+        _draftGuidance.Stop();
         _logger.LogInformation("GpsPipelineService stopped");
     }
 
@@ -737,9 +743,31 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
         bool engagedBeforeGuidance = autoSteerEngaged;
+        double draftOffset = 0;
+        if (hasTrack)
+        {
+            var tool = config.Tool;
+            double nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
+                config.ActualToolWidth - tool.Overlap, nudgeOffset,
+                Models.Track.PassGeometry.ToolShift(tool.Offset, _guidance.Working.IsHeadingSameWay));
+            bool simulateImplementGps = simulatorEnabled;
+            if (simulateImplementGps)
+                _draftGuidance.ProcessSimulatedFix(SimulatedImplementGps.Create(DateTime.UtcNow, pos,
+                    driftedEasting, driftedNorthing, tool.ImplementGpsAntennaForeAft,
+                    tool.ImplementGpsAntennaRight));
+            var nominalCurve = tool.ContinuousDraftEnabled
+                ? _guidance.NominalCurvePass(track!, passNumber, nudgeOffset,
+                    driftedEasting, driftedNorthing, headingRad)
+                : null;
+            draftOffset = _draftGuidance.Update(pos.Speed, driftedEasting, driftedNorthing,
+                track!, headingPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
+                _poseStep.IsReverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
+                tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
+                tool.ImplementGpsAntennaHeight, nominalCurve);
+        }
         _guidance.Run(pos, track, hasTrack, noPassOffset, driftedEasting, driftedNorthing, headingRad,
             _poseStep.IsReverse, _poseStep.Roll, _cycleCounter,
-            ref passNumber, nudgeOffset,
+            ref passNumber, nudgeOffset, draftOffset,
             contourOn, contourSteer, contourDisplay, recordedPath,
             ref autoSteerEngaged, ref autoSteerDisengaged, ref disengageReason, youTurnEnabled,
             isYouTurnTriggered, isInYouTurn, youTurnPath,
@@ -834,6 +862,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             IsDualHeadingMissing = _poseStep.IsDualHeadingMissing,
             IsDualHeadingOffTravel = _poseStep.IsDualHeadingOffTravel,
             DualHeadingOffTravelDeg = _poseStep.DualHeadingOffTravelDeg,
+            ImplementCrossTrackError = _draftGuidance.ImplementCrossTrackErrorMeters,
+            ImplementGpsErrorValid = _draftGuidance.HasValidImplementError,
+            ImplementDualAttitudeUnavailable = _draftGuidance.ImplementDualAttitudeUnavailable,
 
             // Tool position
             ToolEasting = toolPos.Easting,
