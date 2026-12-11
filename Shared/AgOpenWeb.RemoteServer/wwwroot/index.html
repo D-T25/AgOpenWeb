@@ -157,7 +157,7 @@
        renders identically under both the 2D and Skia map renderers (CanvasKit has no
        bundled font). Sits just below the LED strip. */
     #lb {
-      position: fixed; top: calc(74px + var(--sat)); left: 0; right: 0; text-align: center; display: none;
+      position: fixed; top: calc(91px + var(--sat)); left: 0; right: 0; text-align: center; display: none;
       color: var(--text-2); font: 600 15px system-ui, sans-serif; pointer-events: none;
       text-shadow: 0 1px 2px #000;
     }
@@ -167,7 +167,7 @@
        map-tap creation flow is active (updateHeadlandHud) so it doesn't clutter the top-centre
        instruction pill / draw toolbar. */
     #headland-hud {
-      position: fixed; top: calc(120px + var(--sat)); left: 50%; transform: translateX(-50%); display: none;
+      position: fixed; top: calc(142px + var(--sat)); left: 50%; transform: translateX(-50%); display: none;
       padding: 6px 18px; border-radius: 8px; border: 1px solid rgba(var(--ov),0.25);
       background: rgba(20,46,28,0.85); color: #fff; font: 700 19px ui-monospace, monospace;
       pointer-events: none; z-index: 10; text-shadow: 0 1px 2px #000;
@@ -184,6 +184,9 @@
     #maptap-hint.show { display: block; }
     /* AutoSteer engaged but the module isn't steering (#126): red, like AgOpenGPS. */
     #rn-steer.not-steering { background: rgba(220,30,30,0.85); box-shadow: 0 0 0 3px #ff4040; animation: rn-ns 1s ease-in-out infinite alternate; }
+    #rn-passive.active { background: #1f8f3f; color: #fff; box-shadow: inset 0 0 0 2px #39FF6A; }
+    #rn-passive-label { font: 800 13px system-ui, sans-serif; line-height: 1.1; pointer-events: none; }
+    #rn-passive .rn-sub { font-size: 9px; }
     @keyframes rn-ns { from { box-shadow: 0 0 0 3px #ff4040; } to { box-shadow: 0 0 0 6px rgba(255,64,64,0.35); } }
     /* Reverse indicator (#125, AgOpenGPS DrawReverse). */
     #reverse-badge { position: fixed; top: calc(122px + var(--sat)); left: 50%; transform: translateX(-50%);
@@ -2660,6 +2663,7 @@
     <button id="rn-isobus" class="rn-btn" style="display:none"><img id="rn-isobus-i" class="rn-ic" alt="ISOBUS section control"></button>
     <button id="rn-youturn" class="rn-btn"><img id="rn-youturn-i" class="rn-ic" alt="U-Turn"></button>
     <button id="rn-steer" class="rn-btn"><img id="rn-steer-i" class="rn-ic" alt="AutoSteer"></button>
+    <button id="rn-passive" class="rn-btn" aria-label="Passive implement guidance" title="Toggle passive implement guidance"><span id="rn-passive-label">PASSIVE</span><span class="rn-sub">TOOL</span></button>
     <div id="rn-readonly"></div>
   </div>
   <!-- Lower-right: roll gauge (SVG paths reused from the native gauge) + camera pad. -->

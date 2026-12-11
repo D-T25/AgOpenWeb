@@ -3889,6 +3889,12 @@ if (rnRoot) {
   wireRn('rn-isobus', 'isobus.sectionControl'); // #312
   wireRn('rn-youturn', 'youturn.toggle');
   wireRn('rn-steer', 'autosteer.toggle');
+  const passiveButton = document.getElementById('rn-passive');
+  if (passiveButton) passiveButton.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!iHoldControl || !config || !config.tool) return;
+    cfgSend('tool.continuousDraftEnabled', config.tool.continuousDraftEnabled ? '0' : '1');
+  });
 }
 
 // ---- render ----
@@ -4690,6 +4696,7 @@ const RN = {
   autoI: document.getElementById('rn-auto-i'), youturnI: document.getElementById('rn-youturn-i'),
   isobus: document.getElementById('rn-isobus'), isobusI: document.getElementById('rn-isobus-i'),
   steerI: document.getElementById('rn-steer-i'), readonly: document.getElementById('rn-readonly'),
+  passive: document.getElementById('rn-passive'),
 };
 // Swap an icon only when it actually changes (no per-frame churn).
 function rnIcon(img, name) { if (img && !img.src.endsWith(name)) img.src = '/icons/' + name; }
@@ -4700,6 +4707,12 @@ function renderRightNav() {
   RN.root.style.display = 'flex';
   // Dim + hint when we don't hold control (buttons are no-ops then; the host also gates).
   RN.root.classList.toggle('locked', !iHoldControl);
+  const passiveOn = !!(config && config.tool && config.tool.continuousDraftEnabled);
+  if (RN.passive) {
+    RN.passive.classList.toggle('active', passiveOn);
+    RN.passive.setAttribute('aria-pressed', passiveOn ? 'true' : 'false');
+    RN.passive.title = passiveOn ? tr('Passive implement guidance on') : tr('Passive implement guidance off');
+  }
   if (RN.readonly) RN.readonly.textContent = iHoldControl ? '' : tr('observing');
   // State carried by the icon image (native uses the same On/Off/Gray PNGs).
   rnIcon(RN.contourI, op.contour ? 'ContourOn.png' : 'ContourOff.png');
@@ -6157,6 +6170,27 @@ function lightbarSk(canvas) {
     else if (steerLeft ? (idx < 0 && -idx <= lit) : (idx > 0 && idx <= lit)) { on = true; col = litCol; }
     p.setColor(ckColor(on ? col : '#1c2230'));
     canvas.drawRect(CK.XYWHRect(x, top, W, H), p);
+  }
+  // Compact implement lightbar below the tractor bar. It uses the dual-GNSS
+  // implement receiver's pass error, not a tractor-position estimate.
+  if (config.tool && config.tool.continuousDraftEnabled && tick.implementGpsErrorValid) {
+    const toolSegments = 9, toolMid = 4, toolW = 10, toolH = 8, toolGap = 3;
+    const toolTotalW = toolSegments * (toolW + toolGap) - toolGap;
+    const toolX0 = (vw - toolTotalW) / 2, toolTop = 76;
+    const toolVal = tick.implementCrossTrackError || 0;
+    const toolPer = Math.max(1, (cfg.cmPerPixel | 0) || 5) / 100;
+    const toolLit = Math.min(Math.round(Math.abs(toolVal) / toolPer), toolMid);
+    const toolOnLine = Math.abs(toolVal) < 0.05;
+    const toolSteerLeft = toolVal > 0;
+    for (let i = 0; i < toolSegments; i++) {
+      const idx = i - toolMid;
+      let col = '#1c2230';
+      if (idx === 0) col = toolOnLine ? '#39FF6A' : '#2a3550';
+      else if (toolSteerLeft ? idx < 0 && -idx <= toolLit : idx > 0 && idx <= toolLit)
+        col = toolSteerLeft ? LB_LEFT : LB_RIGHT;
+      p.setColor(ckColor(col));
+      canvas.drawRect(CK.XYWHRect(toolX0 + i * (toolW + toolGap), toolTop, toolW, toolH), p);
+    }
   }
   // No arrow here: the readout under the strip (updateLightbarText) carries it, and one
   // drawn here sat on top of that text (#219).

@@ -20,6 +20,11 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private LocalPlane? _planeContext;
     private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
 
+    /// <summary>Latest implement distance from the selected pass, in metres (+ right).</summary>
+    public double ImplementCrossTrackErrorMeters { get; private set; }
+    /// <summary>True while the latest implement fix can be used for live guidance.</summary>
+    public bool HasValidImplementError { get; private set; }
+
     public ContinuousDraftGuidance() : this(new ImplementGpsUdpReceiver(), () => DateTime.UtcNow) { }
 
     internal ContinuousDraftGuidance(ImplementGpsUdpReceiver receiver, Func<DateTime> utcNow)
@@ -148,6 +153,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
 
             _lastFixProcessedUtc = fix.ReceivedUtc;
+            ImplementCrossTrackErrorMeters = targetError;
+            HasValidImplementError = true;
             return _controller.Update(fix.ReceivedUtc, targetError, responseSeconds,
                 maximumOffsetMeters, eligible: true);
         }
@@ -185,6 +192,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private void ResetCore()
     {
         _controller.Reset();
+        ImplementCrossTrackErrorMeters = 0;
+        HasValidImplementError = false;
         _lastFixProcessedUtc = default;
         _contextReady = false;
         _trackContext = null;

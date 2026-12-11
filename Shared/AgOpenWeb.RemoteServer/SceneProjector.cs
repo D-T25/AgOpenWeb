@@ -354,7 +354,9 @@ public sealed class SceneProjector
             g.GoalPoint.Northing,
             g.IsReverse,
             _state.Connections.IsModuleNotSteering,
-            hchart.Gps);
+            hchart.Gps,
+            g.ImplementCrossTrackError,
+            g.ImplementGpsErrorValid);
     }
 
     // Top status-bar readouts (Phase 1). All state-projected: fix/age/sats from

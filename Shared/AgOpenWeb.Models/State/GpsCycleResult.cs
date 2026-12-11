@@ -40,6 +40,11 @@ public record GpsCycleResult
     public bool IsDualHeadingMissing { get; init; }
     public bool GpsValid { get; init; }
 
+    /// <summary>Implement GPS distance from the selected pass (m; + right).</summary>
+    public double ImplementCrossTrackError { get; init; }
+    /// <summary>True when a fresh, valid implement GPS fix is available.</summary>
+    public bool ImplementGpsErrorValid { get; init; }
+
     // Tool position
     public double ToolEasting { get; init; }
     public double ToolNorthing { get; init; }

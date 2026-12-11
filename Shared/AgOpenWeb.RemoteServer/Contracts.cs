@@ -180,7 +180,9 @@ public record TickDto(
     // Engaged, but the steer module reports it isn't steering (#126).
     bool ModuleNotSteering,
     // Heading chart: GPS fix-to-fix heading, degrees (#111).
-    double ChartGpsHeading);
+    double ChartGpsHeading,
+    double ImplementCrossTrackError,
+    bool ImplementGpsErrorValid);
 
 /// <summary>Top status-bar readouts (Phase 1), sent at a low rate. GPS fix quality
 /// + correction age + sat count; the units preference (so the client formats speed

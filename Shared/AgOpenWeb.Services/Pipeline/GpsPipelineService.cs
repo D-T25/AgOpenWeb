@@ -1349,6 +1349,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             DifferentialAge = data.DifferentialAge,
             FixQuality = data.FixQuality,
             GpsValid = data.IsValid,
+            ImplementCrossTrackError = _draftGuidance.ImplementCrossTrackErrorMeters,
+            ImplementGpsErrorValid = _draftGuidance.HasValidImplementError,
             SentenceType = data.SentenceType,
             SentenceHeading = _sentenceHeading,
             ImuValid = data.ImuValid,

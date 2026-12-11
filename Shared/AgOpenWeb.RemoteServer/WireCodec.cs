@@ -589,6 +589,8 @@ public static class WireCodec
         w.Write((byte)(t.IsReverse ? 1 : 0)); // #125 — reversing
         w.Write((byte)(t.ModuleNotSteering ? 1 : 0)); // #126 — engaged but module not steering
         w.Write((float)t.ChartGpsHeading); // f32 — heading chart GPS fix-to-fix (#111)
+        w.Write((float)t.ImplementCrossTrackError);
+        w.Write((byte)(t.ImplementGpsErrorValid ? 1 : 0));
         return ms.ToArray();
     }
 
