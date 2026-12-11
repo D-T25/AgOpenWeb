@@ -25,10 +25,17 @@ public class GuidanceWorkingStateTests
         // ApplyGpsCycleResult from the snapshot) for view-independent consumers
         // — not values the cycle iterates on. DisplayLine is the followed offset
         // line (the points form of the snapshot's cycle-only DisplayTrack), drawn
-        // by the remote/web map. The guard's real intent — every WORKING field
-        // has an observable mirror — is unaffected; only the reverse direction
-        // carries these documented exceptions.
-        var observableOnly = new HashSet<string> { "DisplayLine" };
+        // by the remote/web map. ImplementCrossTrackError and ImplementGpsErrorValid
+        // project the implement's GPS error to the tool lightbar; they are cycle outputs,
+        // not working inputs. The guard's real intent — every WORKING field has an
+        // observable mirror — is unaffected; only the reverse direction carries these
+        // documented exceptions.
+        var observableOnly = new HashSet<string>
+        {
+            "DisplayLine",
+            "ImplementCrossTrackError",
+            "ImplementGpsErrorValid",
+        };
         var observableProps = DeclaredProps(typeof(GuidanceState))
             .Where(p => !observableOnly.Contains(p.Name))
             .ToArray();
