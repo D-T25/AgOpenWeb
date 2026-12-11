@@ -4218,6 +4218,8 @@ const lbEl = document.getElementById('lb');
 const lbArrow = lbEl.appendChild(document.createElement('span'));
 const lbText = lbEl.appendChild(document.createElement('span'));
 const lbPass = lbEl.appendChild(document.createElement('div'));
+const lbImplementStatus = lbEl.appendChild(document.createElement('div'));
+lbImplementStatus.style.color = '#ffb45c';
 const LB_LEFT = '#ff7a3d', LB_RIGHT = '#39FF6A'; // as lightbarSk: steer left / steer right, on line
 function updateLightbarText() {
   const cfg = config && config.autosteer;
@@ -4246,6 +4248,8 @@ function updateLightbarText() {
     lbText.textContent = fmtUnit(Math.abs(xte) * 100, 'cm', 0);
     lbPass.textContent = tick.op && tick.op.contour ? '' : tr('Pass {n}', { n: Math.abs(pass) + 1 }); // no passes on a contour (#110)
   }
+  lbImplementStatus.textContent = tick.implementDualAttitudeUnavailable
+    ? tr('Passive paused: drill heading or roll unavailable') : '';
   lbEl.style.display = 'block';
 }
 

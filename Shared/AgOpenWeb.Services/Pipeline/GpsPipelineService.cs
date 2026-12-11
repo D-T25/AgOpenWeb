@@ -1349,6 +1349,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             GpsValid = data.IsValid,
             ImplementCrossTrackError = _draftGuidance.ImplementCrossTrackErrorMeters,
             ImplementGpsErrorValid = _draftGuidance.HasValidImplementError,
+            ImplementDualAttitudeUnavailable = _draftGuidance.ImplementDualAttitudeUnavailable,
             SentenceType = data.SentenceType,
             SentenceHeading = _sentenceHeading,
             ImuValid = data.ImuValid,

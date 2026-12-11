@@ -31,7 +31,7 @@ public sealed class PassiveCurveTests
             {
                 var w = _plane.ConvertGeoCoordToWgs84(new GeoCoord(implement.Northing, implement.Easting));
                 static double Dm(double x) => Math.Floor(Math.Abs(x)) * 100 + (Math.Abs(x) % 1) * 60;
-                var body = FormattableString.Invariant($"PAOGI,123456.00,{Dm(w.Latitude):0000.00000000},{(w.Latitude >= 0 ? "N" : "S")},{Dm(w.Longitude):00000.00000000},{(w.Longitude >= 0 ? "E" : "W")},{quality},12,0.9,100,0,4.86,0,0,0,0");
+                var body = FormattableString.Invariant($"PAOGI,123456.00,{Dm(w.Latitude):0000.00000000},{(w.Latitude >= 0 ? "N" : "S")},{Dm(w.Longitude):00000.00000000},{(w.Longitude >= 0 ? "E" : "W")},{quality},12,0.9,100,0,4.86,0,0,0,0,W1,D1");
                 int check = 0;
                 foreach (char c in body) check ^= c;
                 _receiver.ProcessDatagram(Encoding.ASCII.GetBytes("$" + body + $"*{check:X2}"), _now);

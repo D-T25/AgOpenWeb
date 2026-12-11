@@ -15,7 +15,7 @@ public sealed class ImplementGpsUdpReceiverTests
     private static readonly DateTime Epoch = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     [TestCase("PANDA,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,900,12,0,0.00", false, 90, 1.2)]
-    [TestCase("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,1.2,0,0.00", true, 90, 1.2)]
+    [TestCase("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,1.2,0,0.00,W1,D1", true, 90, 1.2)]
     public void DecodesAiOPositionHeadingRollAndUnits(string body, bool dual, double heading, double roll)
     {
         Assert.That(ImplementGpsUdpReceiver.TryDecode(WithChecksum(body), Epoch, out var fix), Is.True);
@@ -43,7 +43,7 @@ public sealed class ImplementGpsUdpReceiverTests
         Assert.That(receiver.StartupError, Is.Empty);
         using var sender = new UdpClient();
         byte[] packet = Encoding.ASCII.GetBytes(WithChecksum(
-            "PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,1.2,0,0.00") + "\r\n");
+            "PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,1.2,0,0.00,W1,D1") + "\r\n");
         await sender.SendAsync(packet, new IPEndPoint(IPAddress.Loopback, port));
 
         for (int i = 0; i < 100 && receiver.LatestFix == null; i++)

@@ -591,6 +591,7 @@ public static class WireCodec
         w.Write((float)t.ChartGpsHeading); // f32 — heading chart GPS fix-to-fix (#111)
         w.Write((float)t.ImplementCrossTrackError);
         w.Write((byte)(t.ImplementGpsErrorValid ? 1 : 0));
+        w.Write((byte)(t.ImplementDualAttitudeUnavailable ? 1 : 0));
         return ms.ToArray();
     }
 

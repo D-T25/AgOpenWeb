@@ -120,13 +120,14 @@ window.RemoteTransport = {
           op.moduleNotSteering = !!u8(); // #126 — engaged, module reports not steering
           const chartGpsHeading = f32(); // #111 — heading chart, GPS fix-to-fix
           const implementCrossTrackError = f32(), implementGpsErrorValid = !!u8();
+          const implementDualAttitudeUnavailable = o < dv.byteLength && !!u8();
           handlers.onTick && handlers.onTick({
             sceneVersion, pose, fix, sections, crossTrackError, guidanceActive, lineLabel,
             activeTrackName: atn.length ? atn : null, tool, op, roll, tools,
             headlandDist, headlandWarn, steerAngleError,
             chartSetSteer, chartActualSteer, chartPwm, chartImuHeading,
             hitchE, hitchN, vehicleSteerAngle, hostMs, goal, chartGpsHeading,
-            implementCrossTrackError, implementGpsErrorValid,
+            implementCrossTrackError, implementGpsErrorValid, implementDualAttitudeUnavailable,
           });
           break;
         }

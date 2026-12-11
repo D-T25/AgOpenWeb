@@ -81,7 +81,7 @@ public sealed class PassiveTiltTests
             false, false, 0, 0, 1, 2);
         void Feed(string rollText)
         {
-            var body = FormattableString.Invariant($"PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,{heading},{rollText},0,0");
+            var body = FormattableString.Invariant($"PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,{heading},{rollText},0,0,W1,D1");
             int checksum = 0;
             foreach (char c in body) checksum ^= c;
             receiver.ProcessDatagram(Encoding.ASCII.GetBytes($"${body}*{checksum:X2}"), now);

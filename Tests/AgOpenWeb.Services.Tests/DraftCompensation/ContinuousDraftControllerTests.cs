@@ -92,7 +92,7 @@ public sealed class ContinuousDraftControllerTests
     [Test]
     public void DecoderReadsPaogiPositionAndRejectsBadChecksum()
     {
-        string sentence = WithChecksum("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,2.5,0,0");
+        string sentence = WithChecksum("PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,90.0,2.5,0,0,W1,D1");
         Assert.That(ImplementGpsUdpReceiver.TryDecode(sentence, Epoch, out var fix), Is.True);
         Assert.That(fix, Is.Not.Null);
         Assert.That(fix!.Latitude, Is.EqualTo(48.1173).Within(1e-6));

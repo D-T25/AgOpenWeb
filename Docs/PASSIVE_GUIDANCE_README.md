@@ -31,7 +31,8 @@ live operation continues to require implement GPS.
 
 The implement receiver has its own UDP listener on port **9990**. On the drill-side AiO,
 select **Module role → Implement**, save, and restart; Renato's [v4.5 AiO Teensy firmware](https://github.com/renatorgr/Boards/tree/main/Firmware/v4.5_AiO_WEB)
-sends the implement receiver's GPS to UDP 9990. The tractor AiO remains in Tractor role and
+sends the implement receiver's GPS to UDP 9990. For Passive with a dual UM982,
+use the matched drill firmware with the `D0/D1` attitude flag described below. The tractor AiO remains in Tractor role and
 continues to send tractor GPS to its normal port. Standard GGA/GNS + VTG + HPR streams can
 also be sent directly to UDP 9990.
 
@@ -57,7 +58,7 @@ The receiver accepts these formats:
 | Receiver output | Expected sentence(s) | Behavior |
 |---|---|---|
 | AiO single antenna and IMU | `$PANDA` | Position, speed, fix quality, IMU heading and roll; no dual heading |
-| AiO dual GNSS | `$PAOGI` | Position, speed, fix quality, dual heading and roll |
+| AiO dual GNSS | `$PAOGI` | Position, speed, fix quality, dual heading and roll, and a required `D1` attitude flag |
 | UM982 / Bynav dual GNSS | `$KSXT` | Single sentence containing position, speed, fix and dual heading; roll is used when heading quality is fixed |
 | UM982 standard output | `$GGA` or `$GNS` + `$VTG` + `$HPR` | Joined by UTC epoch; HPR provides dual heading and fixed-solution roll |
 
@@ -66,11 +67,20 @@ sentences need valid checksums. An incomplete standard set does not produce a fr
 The implement listener does not currently decode UM981 `INSPVAX` logs, raw serial data,
 RTCM, or arbitrary proprietary outputs.
 
-For a UM982, configure it to emit `KSXT` at the desired fix rate when forwarding through the
-drill AiO on the shared module port. The standard `GGA` + `VTG` + `HPR` set is also supported
-when sent to UDP 9990. The receiver must have a valid RTK correction source. See
-[GPS_RECEIVERS.md](GPS_RECEIVERS.md) for receiver setup examples, heading offset notes, and
-the general UDP bridge contract.
+For a direct UM982 feed, send native `KSXT` or the standard `GGA` + `VTG` + `HPR`
+set to UDP 9990, never to the tractor's GPS input. The receiver must have a valid RTK
+correction source. See [GPS receiver setup](GPS_RECEIVERS.md) for heading offset and
+bridge details.
+
+For a drill AiO running the matched firmware, `$PAOGI` ends in `...,W0,D1*hh` or
+`...,W1,D1*hh` when the dual-antenna attitude is fresh and fixed. The `W` field
+still describes the work switch. `D0` means the drill's heading or roll is unavailable;
+the position may stay RTK fixed. Missing, invalid or duplicate `D` flags also pause
+Passive and clear its correction. The lightbar reports the pause; normal tractor
+guidance stays on the original pass. Genuine zero roll with `D1` is valid.
+Legacy drill firmware that sends `$PAOGI` without the flag needs an update before
+Passive can use that feed. This requirement is limited to the implement listener;
+tractor GPS firmware and input are unchanged.
 
 ## Settings
 

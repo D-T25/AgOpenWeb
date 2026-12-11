@@ -24,6 +24,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     public double ImplementCrossTrackErrorMeters { get; private set; }
     /// <summary>True while the latest implement fix can be used for live guidance.</summary>
     public bool HasValidImplementError { get; private set; }
+    public bool ImplementDualAttitudeUnavailable { get; private set; }
 
     public ContinuousDraftGuidance() : this(new ImplementGpsUdpReceiver(), () => DateTime.UtcNow) { }
 
@@ -77,6 +78,13 @@ public sealed class ContinuousDraftGuidance : IDisposable
             if (!eligible)
             {
                 ResetCore();
+                return 0;
+            }
+
+            if (fix!.PaogiDualAttitudeValid == false)
+            {
+                ResetCore();
+                ImplementDualAttitudeUnavailable = true;
                 return 0;
             }
 
@@ -155,6 +163,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             _lastFixProcessedUtc = fix.ReceivedUtc;
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
+            ImplementDualAttitudeUnavailable = false;
             return _controller.Update(fix.ReceivedUtc, targetError, responseSeconds,
                 maximumOffsetMeters, eligible: true);
         }
@@ -194,6 +203,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
         _controller.Reset();
         ImplementCrossTrackErrorMeters = 0;
         HasValidImplementError = false;
+        ImplementDualAttitudeUnavailable = false;
         _lastFixProcessedUtc = default;
         _contextReady = false;
         _trackContext = null;

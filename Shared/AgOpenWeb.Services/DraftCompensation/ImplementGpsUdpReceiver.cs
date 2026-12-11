@@ -12,7 +12,11 @@ namespace AgOpenWeb.Services.DraftCompensation;
 
 public sealed record ImplementGpsFix(DateTime ReceivedUtc, double Latitude, double Longitude,
     int FixQuality, double SpeedMetersPerSecond, double? HeadingDegrees, double? RollDegrees,
-    bool HasDualHeading, double? LocalEastingMeters = null, double? LocalNorthingMeters = null);
+    bool HasDualHeading, double? LocalEastingMeters = null, double? LocalNorthingMeters = null)
+{
+    // Null for formats other than PAOGI. On the drill port, legacy PAOGI cannot prove its attitude.
+    public bool? PaogiDualAttitudeValid { get; init; }
+}
 
 /// <summary>Accepts implement AiO and UM982 NMEA streams over UDP.</summary>
 public sealed class ImplementGpsUdpReceiver : IDisposable
@@ -130,25 +134,46 @@ public sealed class ImplementGpsUdpReceiver : IDisposable
         int quality = (int)qualityRaw;
         if (quality < 1 || quality > 8) return false;
 
-        bool dual = fields[0] == "$PAOGI";
+        bool isPaogi = fields[0] == "$PAOGI";
         double? heading = null;
         if (ReadNumber(fields, 12, out double rawHeading))
         {
-            if (dual && rawHeading >= 0 && rawHeading <= 360) heading = rawHeading;
-            else if (!dual && rawHeading != 65535 && rawHeading >= 0 && rawHeading <= 3600)
+            if (isPaogi && rawHeading >= 0 && rawHeading <= 360) heading = rawHeading;
+            else if (!isPaogi && rawHeading != 65535 && rawHeading >= 0 && rawHeading <= 3600)
                 heading = rawHeading / 10.0;
         }
 
         double? roll = null;
         if (ReadNumber(fields, 13, out double rawRoll))
         {
-            double degrees = dual ? rawRoll : rawRoll / 10.0;
+            double degrees = isPaogi ? rawRoll : rawRoll / 10.0;
             if (Math.Abs(degrees) <= 90) roll = degrees;
         }
 
+        bool dual = isPaogi && HasValidPaogiAttitudeFlag(fields)
+            && heading.HasValue && roll is >= -45 and <= 45;
+
+        // Keep the fresh position even if attitude is lost. A rejected datagram would instead
+        // leave an older, valid correction running until its timeout.
         fix = new ImplementGpsFix(DateTime.SpecifyKind(receivedUtc, DateTimeKind.Utc), latitude, longitude,
-            quality, speedKnots * 0.514444, heading, roll, dual);
+            quality, speedKnots * 0.514444, !isPaogi || dual ? heading : null,
+            !isPaogi || dual ? roll : null, dual)
+        {
+            PaogiDualAttitudeValid = isPaogi ? dual : null
+        };
         return true;
+    }
+
+    private static bool HasValidPaogiAttitudeFlag(string[] fields)
+    {
+        bool valid = false;
+        for (int i = 15; i < fields.Length; i++)
+        {
+            if (!fields[i].StartsWith("D", StringComparison.Ordinal)) continue;
+            if (valid || fields[i] != "D1") return false; // missing, malformed or conflicting means invalid
+            valid = true;
+        }
+        return valid;
     }
 
     private static bool TryDecodeKsxt(string[] fields, DateTime receivedUtc, out ImplementGpsFix? fix)

@@ -35,6 +35,7 @@ public class GuidanceWorkingStateTests
             "DisplayLine",
             "ImplementCrossTrackError",
             "ImplementGpsErrorValid",
+            "ImplementDualAttitudeUnavailable",
         };
         var observableProps = DeclaredProps(typeof(GuidanceState))
             .Where(p => !observableOnly.Contains(p.Name))

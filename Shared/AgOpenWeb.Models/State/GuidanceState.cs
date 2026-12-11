@@ -78,6 +78,13 @@ public class GuidanceState : ObservableObject
         set => SetProperty(ref _implementGpsErrorValid, value);
     }
 
+    private bool _implementDualAttitudeUnavailable;
+    public bool ImplementDualAttitudeUnavailable
+    {
+        get => _implementDualAttitudeUnavailable;
+        set => SetProperty(ref _implementDualAttitudeUnavailable, value);
+    }
+
     private double _headingError;
     public double HeadingError
     {
@@ -221,6 +228,7 @@ public class GuidanceState : ObservableObject
         CrossTrackError = HeadingError = SteerAngle = 0;
         ImplementCrossTrackError = 0;
         ImplementGpsErrorValid = false;
+        ImplementDualAttitudeUnavailable = false;
         SteerAngleRaw = DistanceOffRaw = 0;
         PpIntegral = PpPivotDistanceError = PpPivotDistanceErrorLast = 0;
         PpCounter = 0;

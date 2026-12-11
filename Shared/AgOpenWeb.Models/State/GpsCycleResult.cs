@@ -44,6 +44,7 @@ public record GpsCycleResult
     public double ImplementCrossTrackError { get; init; }
     /// <summary>True when a fresh, valid implement GPS fix is available.</summary>
     public bool ImplementGpsErrorValid { get; init; }
+    public bool ImplementDualAttitudeUnavailable { get; init; }
 
     // Tool position
     public double ToolEasting { get; init; }

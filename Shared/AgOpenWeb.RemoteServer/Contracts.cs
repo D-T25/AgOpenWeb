@@ -182,7 +182,8 @@ public record TickDto(
     // Heading chart: GPS fix-to-fix heading, degrees (#111).
     double ChartGpsHeading,
     double ImplementCrossTrackError,
-    bool ImplementGpsErrorValid);
+    bool ImplementGpsErrorValid,
+    bool ImplementDualAttitudeUnavailable = false);
 
 /// <summary>Top status-bar readouts (Phase 1), sent at a low rate. GPS fix quality
 /// + correction age + sat count; the units preference (so the client formats speed
