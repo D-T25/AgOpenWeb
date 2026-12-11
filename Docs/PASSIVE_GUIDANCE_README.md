@@ -13,6 +13,11 @@ guidance pass. AgOpenWeb continuously adjusts the tractor's guidance line to red
 error. The controller does not steer the implement directly or change its geometry model.
 Correction is off by default and shares the Tool Config **Passive** switch.
 
+The map's right-side toolbar also has a **PASSIVE TOOL** button directly below the
+AutoSteer button. It toggles the same setting as Tool Config → Passive and is green when
+enabled. Like the other toolbar controls, it only accepts input from the client holding
+control.
+
 The feature supports straight AB passes and supported saved curves. Curve correction
 compares against the selected parallel curve, including pass offset and nudge. The current
 work has not been validated on a tractor or drill.
@@ -82,6 +87,17 @@ the tool level. Use the configured display units. When height is nonzero, the sa
 provide valid dual-GNSS heading and roll (`$PAOGI`, `$KSXT`, or fixed `$HPR`); otherwise the
 controller clears its learned correction and waits for a suitable fix. `$PANDA` alone is
 not enough for height/roll compensation.
+
+## Lightbars
+
+The normal, wider lightbar reports tractor cross-track error. When Passive is enabled and
+a fresh implement GPS error is available, a second, narrower nine-segment bar appears just
+below it. The lower bar shows the implement working point's error from the selected pass;
+it is not derived from the tractor GPS or the modeled hitch/tool position. It uses the
+configured lightbar centimetres-per-cell setting, with the same left/right steering
+direction convention as the main bar. The lower bar is hidden when Passive is off or the
+implement fix is unavailable or stale. Both bars follow the existing Guidance Bar and
+Light Bar display settings.
 
 ## When correction runs
 
