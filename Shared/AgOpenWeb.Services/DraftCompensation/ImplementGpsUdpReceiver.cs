@@ -17,38 +17,9 @@ public sealed record ImplementGpsFix(DateTime ReceivedUtc, double Latitude, doub
 /// <summary>Accepts implement AiO and UM982 NMEA streams over UDP.</summary>
 public sealed class ImplementGpsUdpReceiver : IDisposable
 {
-    public const int DefaultPort = 19999;
-
-    /// <summary>Recognizes the UM982/Bynav single-sentence KSXT fix so a shared UDP 9999
-    /// stream can keep it separate from tractor GPS.</summary>
-    public static bool IsImplementSentence(ReadOnlySpan<byte> sentence)
-    {
-        int comma = sentence.IndexOf((byte)',');
-        if (comma < 0 || sentence.Length < 2 || sentence[0] != (byte)'$') return false;
-        var identifier = sentence[..comma];
-        return identifier.SequenceEqual("$KSXT"u8);
-    }
-
-    /// <summary>True only when every NMEA line is a UM982/Bynav KSXT fix. Used to keep its
-    /// IP from taking over the tractor's RTCM return path.</summary>
-    public static bool IsImplementDatagram(ReadOnlySpan<byte> datagram)
-    {
-        bool found = false;
-        int position = 0;
-        while (position < datagram.Length)
-        {
-            while (position < datagram.Length && (datagram[position] == (byte)'\r' || datagram[position] == (byte)'\n'))
-                position++;
-            if (position >= datagram.Length) break;
-            if (datagram[position] != (byte)'$') return false;
-            int start = position++;
-            while (position < datagram.Length && datagram[position] != (byte)'\r'
-                && datagram[position] != (byte)'\n' && datagram[position] != (byte)'$') position++;
-            if (!IsImplementSentence(datagram[start..position])) return false;
-            found = true;
-        }
-        return found;
-    }
+    // Dedicated implement channel follows the separate-port arrangement in Renato's
+    // renatorgr/AgOpenWeb PR #484. This receiver code is independently implemented.
+    public const int DefaultPort = 9990;
 
     private sealed class StandardEpoch
     {

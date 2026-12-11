@@ -19,16 +19,16 @@ The tractor-GPS app listens on three UDP ports:
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
 
-Passive implement guidance has a separate UDP listener on **19999**. It accepts the
-implement's own AiO-style `$PANDA` or `$PAOGI` stream, or a UM982/Bynav `$KSXT` sentence or
-standard `$GGA`/`$GNS` + `$VTG` + `$HPR` set. `$KSXT` can also arrive on
-9999/2211/2222: the GPS ingest path diverts recognized `$KSXT` fixes away from tractor
-guidance. That lets a tractor AiO sending `$PANDA` and a drill AiO forwarding UM982 `$KSXT`
-share the normal module port. The tractor receiver should send `$PANDA` (as a single-antenna
-and IMU AiO does). The standard GGA/GNS + VTG + HPR set is accepted on the dedicated port
-19999; it is not automatically diverted from shared GPS ports because other tractor
-receivers can use the same standard sentences. UM981 `INSPVAX` is not currently supported by
-the implement receiver.
+| 9990 | Implement GPS only, for passive implement guidance |
+
+Passive implement guidance has a separate UDP listener on **9990**. Send the implement
+receiver's AiO-style `$PANDA` or `$PAOGI` stream, UM982/Bynav `$KSXT`, or standard
+`$GGA`/`$GNS` + `$VTG` + `$HPR` set to that port. Tractor GPS ports (9999/2211/2222) are
+always tractor GPS, regardless of sentence type. This separate-port arrangement follows the
+approach Renato used in [renatorgr/AgOpenWeb PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484);
+the receiver and routing code here are independently implemented. UM981 `INSPVAX` is not
+currently supported by the implement receiver.
+
 
 The passive receiver uses a recent RTK-fixed fix (quality 4) and the receiver's heading.
 `$PAOGI`, `$KSXT`, and standard `$GGA` + `$VTG` + `$HPR` supply dual-antenna heading and

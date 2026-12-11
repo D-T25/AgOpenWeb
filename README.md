@@ -57,10 +57,10 @@ WebKitGTK on Linux).
 ## Experimental passive implement guidance
 
 This branch includes continuous implement draft correction for straight AB and supported
-saved curved passes. Implement GPS has a separate UDP 19999 listener; UM982 `$KSXT` is also
-diverted from regular GPS ports. This supports a tractor AiO sending `$PANDA` and a drill AiO
-forwarding UM982 `$KSXT` output on the same switch. Standard `$GGA`/`$GNS` + `$VTG` + `$HPR`
-is supported on UDP 19999.
+saved curved passes. Implement GPS has a separate UDP 9990 listener. Set the
+drill-side AiO to **Module role → Implement**; Renato's v4.5 Teensy firmware sends its GPS
+stream there. The tractor GPS ports remain dedicated to tractor guidance. This follows the
+separate-port approach in [Renato's PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484).
 For two RTK receivers on that network, enable **Network IO → Broadcast corrections** so both
 receivers get RTCM. The feature is off by default and has not been validated on a tractor or
 drill.

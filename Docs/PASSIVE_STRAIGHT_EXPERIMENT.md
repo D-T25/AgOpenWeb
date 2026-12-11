@@ -2,7 +2,7 @@
 
 Use **Tool Config → Passive** in the web UI. Continuous correction is off by default.
 It requires engaged autosteer, forward travel on a supported pass, and a recent implement
-RTK-fixed fix (UDP 19999). Supported inputs are AiO `$PANDA`/`$PAOGI` and UM982/Bynav
+RTK-fixed fix (UDP 9990). Supported inputs are AiO `$PANDA`/`$PAOGI` and UM982/Bynav
 `$KSXT` or `$GGA`/`$GNS` + `$VTG` + `$HPR`. It is not active in reverse, during headland
 turns, or in live Contour mode.
 

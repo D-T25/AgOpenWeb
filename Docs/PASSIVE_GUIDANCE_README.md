@@ -29,16 +29,18 @@ live operation continues to require implement GPS.
 
 ## GPS connection
 
-The implement receiver has its own UDP listener on port **19999**. It can also receive UM982
-sentences forwarded through the regular GPS ports (9999, 2211, or 2222): AgOpenWeb routes
-recognized `$KSXT` fixes to implement guidance while keeping the tractor's `$PANDA` fix on
-tractor guidance. This supports a common two-AiO network: tractor AiO with a single antenna
-and BNO085 sends `$PANDA`; drill AiO forwards the UM982 `$KSXT` fix. Both can share the
-switch and UDP 9999. Keep the tractor receiver on `$PANDA`. The standard GGA/GNS + VTG + HPR
-set can be used when it is sent to dedicated UDP 19999; it is not automatically diverted
-from shared ports because tractor receivers may use the same sentences.
+The implement receiver has its own UDP listener on port **9990**. On the drill-side AiO,
+select **Module role → Implement**, save, and restart; Renato's [v4.5 AiO Teensy firmware](https://github.com/renatorgr/Boards/tree/main/Firmware/v4.5_AiO_WEB)
+sends the implement receiver's GPS to UDP 9990. The tractor AiO remains in Tractor role and
+continues to send tractor GPS to its normal port. Standard GGA/GNS + VTG + HPR streams can
+also be sent directly to UDP 9990.
 
-If the UM982 stream is sent directly to the AgOpenWeb computer, target UDP 19999. The
+This uses Renato's firmware as a separate GPL-3.0-licensed hardware component; its source is
+not copied into this AgOpenWeb branch. The separate-port arrangement follows the approach in
+[Renato's AgOpenWeb PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484), with independent
+GPS receive/routing code here.
+
+If the UM982 stream is sent directly to the AgOpenWeb computer, target UDP 9990. The
 tractor's ordinary GPS stream alone does not supply implement position.
 
 ### RTK corrections for both receivers
@@ -66,7 +68,7 @@ RTCM, or arbitrary proprietary outputs.
 
 For a UM982, configure it to emit `KSXT` at the desired fix rate when forwarding through the
 drill AiO on the shared module port. The standard `GGA` + `VTG` + `HPR` set is also supported
-when sent to UDP 19999. The receiver must have a valid RTK correction source. See
+when sent to UDP 9990. The receiver must have a valid RTK correction source. See
 [GPS_RECEIVERS.md](GPS_RECEIVERS.md) for receiver setup examples, heading offset notes, and
 the general UDP bridge contract.
 
