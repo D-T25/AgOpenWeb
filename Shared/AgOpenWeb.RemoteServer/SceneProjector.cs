@@ -980,6 +980,11 @@ public sealed class SceneProjector : System.IDisposable
                                   t.TrailingToolToPivotLength, t.DefaultSectionWidth, t.SlowSpeedCutoff, t.CoverageMargin,
                                   g.UTurnExtension, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength, mc.LookAhead })
             h = h * 31 + d.GetHashCode();
+        h = h * 31 + (t.ContinuousDraftEnabled ? 1 : 0);
+        h = h * 31 + t.ImplementGpsAntennaForeAft.GetHashCode();
+        h = h * 31 + t.ImplementGpsAntennaRight.GetHashCode();
+        h = h * 31 + t.ImplementGpsAntennaHeight.GetHashCode();
+        h = h * 31 + t.DraftMaximumOffsetMeters.GetHashCode();
         for (int i = 0; i < 16; i++) h = h * 31 + t.GetSectionWidth(i).GetHashCode() + (int)t.GetSectionColor(i);
         for (int i = 0; i < 9; i++) h = h * 31 + t.GetZoneEndSection(i);
         h = h * 31 + (int)t.SingleCoverageColor;

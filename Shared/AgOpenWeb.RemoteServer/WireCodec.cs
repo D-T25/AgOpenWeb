@@ -478,6 +478,13 @@ public static class WireCodec
         w.Write(a.LineWidth); w.Write(a.NudgeDistance); w.Write(a.NextGuidanceTime); w.Write(a.CmPerPixel);
         DB(a.LightbarEnabled); DB(a.SteerBarEnabled); DB(a.GuidanceBarOn);
         w.Write(a.RefNudgeDistance); // i32 — Ref Nudge panel step, cm
+        // Optional CONFIG tail for the Passive tool settings. Keep the original
+        // frame prefix unchanged for already-open clients and cached pages.
+        DB(t.ContinuousDraftEnabled);
+        w.Write(t.ImplementGpsAntennaForeAft);
+        w.Write(t.ImplementGpsAntennaRight);
+        w.Write(t.ImplementGpsAntennaHeight);
+        w.Write(t.DraftMaximumOffsetMeters);
         return ms.ToArray();
     }
 

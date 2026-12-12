@@ -444,6 +444,12 @@ window.RemoteTransport = {
             lineWidth: i32(), nudgeDistance: i32(), nextGuidanceTime: f64(), cmPerPixel: i32(),
             lightbarEnabled: !!u8(), steerBarEnabled: !!u8(), guidanceBarOn: !!u8(), refNudgeDistance: i32(),
           };
+          // 1 boolean + 4 doubles. An older host may not include this tail.
+          if (dv.byteLength - o >= 33) Object.assign(tool, {
+            continuousDraftEnabled: !!u8(),
+            implementGpsAntennaForeAft: f64(), implementGpsAntennaRight: f64(),
+            implementGpsAntennaHeight: f64(), draftMaximumOffsetMeters: f64(),
+          });
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;
         }

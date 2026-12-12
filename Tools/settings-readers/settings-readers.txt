@@ -963,6 +963,14 @@ roll.setZero
   js       rollZero: hud-tools.js, wizards.js; shown in index.html
   save     VehicleProfileJsonService
 
+tool.continuousDraftEnabled
+  writes   ToolConfig.ContinuousDraftEnabled
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> ContinuousDraftEnabled
+  page     SceneProjector.ConfigFingerprint
+  js       continuousDraftEnabled: control.js, map-layers.js, overlays.js; shown in index.html
+  save     ToolProfileJsonService
+
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
   app      CoverageMapService.RasterizeQuadToBitmap  (via ToolConfig._coverageMargin > ToolConfig.CoverageMarginMeters)
@@ -989,6 +997,8 @@ tool.defaultSectionWidth
   app      GpsPipelineService.RunCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.CalculateTrackGuidance  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.CalculateTrackGuidance  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      GuidanceStep.NominalCurvePass  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      GuidanceStep.NominalCurvePass  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.Run  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.Run  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1114,6 +1124,14 @@ tool.defaultSectionWidth
   js       totalWidth: core.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
+tool.draftMaximumOffsetMeters
+  writes   ToolConfig.DraftMaximumOffsetMeters
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> DraftMaximumOffsetMeters
+  page     SceneProjector.ConfigFingerprint
+  js       draftMaximumOffsetMeters: used by no script; shown in index.html
+  save     ToolProfileJsonService
+
 tool.hitchType
   writes   ToolConfig.HitchType
   app      JobRig.From
@@ -1121,6 +1139,30 @@ tool.hitchType
   page     SceneProjector.BuildConfig -> HitchType
   page     SceneProjector.ConfigFingerprint
   js       hitchType: used by no script; shown in config-panels.js, index.html, settings-panels.js
+  save     ToolProfileJsonService
+
+tool.implementGpsAntennaForeAft
+  writes   ToolConfig.ImplementGpsAntennaForeAft
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> ImplementGpsAntennaForeAft
+  page     SceneProjector.ConfigFingerprint
+  js       implementGpsAntennaForeAft: used by no script; shown in index.html
+  save     ToolProfileJsonService
+
+tool.implementGpsAntennaHeight
+  writes   ToolConfig.ImplementGpsAntennaHeight
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> ImplementGpsAntennaHeight
+  page     SceneProjector.ConfigFingerprint
+  js       implementGpsAntennaHeight: used by no script; shown in index.html
+  save     ToolProfileJsonService
+
+tool.implementGpsAntennaRight
+  writes   ToolConfig.ImplementGpsAntennaRight
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> ImplementGpsAntennaRight
+  page     SceneProjector.ConfigFingerprint
+  js       implementGpsAntennaRight: used by no script; shown in index.html
   save     ToolProfileJsonService
 
 tool.isHeadlandSectionControl
@@ -1260,6 +1302,8 @@ tool.numSections
   app      GpsPipelineService.RunCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.CalculateTrackGuidance  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.CalculateTrackGuidance  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      GuidanceStep.NominalCurvePass  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      GuidanceStep.NominalCurvePass  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.Run  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.Run  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -1375,6 +1419,7 @@ tool.offset
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
@@ -1405,6 +1450,7 @@ tool.offsetSide
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
@@ -1435,6 +1481,7 @@ tool.overlap
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      MainViewModel.InitializeTrackCommands
@@ -1479,6 +1526,7 @@ tool.overlapSide
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
+  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      MainViewModel.InitializeTrackCommands
@@ -1547,6 +1595,7 @@ tool.sectionWidth
   app      ContourStep.ProcessContour  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GpsPipelineService.RunCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.CalculateTrackGuidance  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      GuidanceStep.NominalCurvePass  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.Run  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      JobRig.From  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1829,6 +1878,7 @@ uturn.radius
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.GuideLines
+  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.ToolPass
   app      GuidanceStep.UpdateDisplayTrack
