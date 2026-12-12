@@ -57,6 +57,21 @@ WebKitGTK on Linux).
 - **Architecture:** shared backend on every platform; the platform projects are thin web-view shells
 - **Testing:** NUnit, NSubstitute
 
+## Experimental passive implement guidance
+
+This branch includes continuous implement draft correction for straight AB and supported
+saved curved passes. Implement GPS has a separate UDP 9990 listener. Set the
+drill-side AiO to **Module role → Implement**; Renato's v4.5 Teensy firmware sends its GPS
+stream there. The tractor GPS ports remain dedicated to tractor guidance. This follows the
+separate-port approach in [Renato's PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484).
+For two RTK receivers on that network, enable **Network IO → Broadcast corrections** so both
+receivers get RTCM. The feature is off by default and has not been validated on a tractor or
+drill.
+
+See [the passive guidance README](Docs/PASSIVE_GUIDANCE_README.md) for GPS setup, settings,
+operating gates, tests, known limits, and licensing notes. For receiver-specific setup, see
+[GPS_RECEIVERS.md](Docs/GPS_RECEIVERS.md).
+
 ## Building from source
 
 Prerequisites: .NET 10 SDK

@@ -289,9 +289,9 @@ public partial class MainViewModel
         State.Field.HeadlandProximityDistance = result.HeadlandProximityDistance;
         State.Field.HeadlandProximityWarning = result.HeadlandProximityWarning;
 
-        // Contour: a stretch ahead that can't be driven as a lap
-        State.Guidance.ContourAhead = result.ContourAhead;
-        State.Guidance.ContourAheadM = result.ContourAheadM;
+        // Contour and implement GPS diagnostics for the guidance HUD.
+        State.Guidance.SetCycleDiagnostics(result.ContourAhead, result.ContourAheadM,
+            result.ImplementCrossTrackError, result.ImplementGpsErrorValid, result.ImplementDualAttitudeUnavailable);
 
         // Phase E E1: the cycle's first-fix LocalPlane auto-create arrives
         // here. The cycle already holds a cache of it for coord conversion;

@@ -13,6 +13,7 @@ using AgOpenWeb.Models.Pipeline;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
+using AgOpenWeb.Services.DraftCompensation;
 using AgOpenWeb.Services.Geometry;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.YouTurn;
@@ -93,6 +94,20 @@ internal sealed class GuidanceStep
 
     /// <summary>The working state, handed to the U-turn's state machine (declared above) and read by tests.</summary>
     public GuidanceWorkingState Working => _guidanceWorking;
+
+    /// <summary>The exact selected parallel curve used by guidance, for implement error projection.</summary>
+    public IReadOnlyList<Vec3>? NominalCurvePass(Models.Track.Track track, int passNumber, double nudgeOffset,
+        double easting, double northing, double headingRad)
+    {
+        if (!PassiveCurvePass.Supports(track)) return null;
+        bool sameWay = IsHeadingSameWayOn(track, easting, northing, headingRad);
+        double widthMinusOverlap = _configStore.ActualToolWidth - _configStore.Tool.Overlap;
+        double shift = Models.Track.PassGeometry.ToolShift(_configStore.Tool.Offset, sameWay);
+        double offset = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset, shift);
+        if (Math.Abs(offset) < 0.01) return track.Points;
+        var pass = _offsetPasses.Get(track, offset, _configStore.Guidance.UTurnRadius);
+        return pass.Points.Count >= 3 ? pass.Points : null;
+    }
     /// <summary>The pass this cycle works on (the U-turn may have moved it).</summary>
     public int PassNumber => _guidanceWorking.HowManyPathsAway;
     public double NudgeOffset => _guidanceWorking.NudgeOffset;
@@ -194,7 +209,7 @@ internal sealed class GuidanceStep
     /// </summary>
     public void Run(Position pos, Models.Track.Track? track, bool hasTrack, bool noPassOffset,
         double driftedEasting, double driftedNorthing, double headingRad, bool isReverse, double roll, int cycleCounter,
-        ref int passNumber, double nudgeOffset,
+        ref int passNumber, double nudgeOffset, double draftOffset,
         bool contourOn, ContourSteer? contourSteer, Models.Track.Track? contourDisplay, PathPlanning.RecordedRouteGuide? recordedPath,
         ref bool autoSteerEngaged, ref bool autoSteerDisengaged, ref string? disengageReason, bool youTurnEnabled,
         bool isYouTurnTriggered, bool isInYouTurn, List<Vec3>? youTurnPath,
@@ -246,7 +261,8 @@ internal sealed class GuidanceStep
                 shownShift = -toolShift;
                 shownLandingPass = landing;
             }
-            double distAway = Models.Track.PassGeometry.Offset(track, shownPass, widthMinusOverlap, nudgeOffset, shownShift);
+            double distAway = Models.Track.PassGeometry.Offset(track, shownPass, widthMinusOverlap, nudgeOffset, shownShift)
+                + draftOffset;
 
             // Curve tracks: extend the displayed (magenta) line straight to the U-turn so
             // there's no visible gap between the guidance line and the turn (the line the
@@ -391,7 +407,7 @@ internal sealed class GuidanceStep
                 _turnFollowed = null;
                 // Normal track guidance
                 var guidanceResult = CalculateTrackGuidance(
-                    pos, track!, passNumber, nudgeOffset, driftedEasting, driftedNorthing, headingRad,
+                    pos, track!, passNumber, nudgeOffset, draftOffset, driftedEasting, driftedNorthing, headingRad,
                     isYouTurnTriggered, isReverse, roll, cycleCounter);
                 if (guidanceResult is { hasLine: false } noLine)
                 {
@@ -581,7 +597,7 @@ internal sealed class GuidanceStep
 
     private (double steerAngle, double xte, double goalE, double goalN, string? statusMessage, bool hasLine, bool atEnd)?
         CalculateTrackGuidance(
-            Position currentPosition, Models.Track.Track track, int passNumber, double nudgeOffset,
+            Position currentPosition, Models.Track.Track track, int passNumber, double nudgeOffset, double draftOffset,
             double driftedEasting, double driftedNorthing, double headingRad,
             bool isYouTurnTriggered, bool isReverse, double roll, int cycleCounter)
     {
@@ -598,7 +614,7 @@ internal sealed class GuidanceStep
         bool isHeadingSameWay = _guidanceWorking.IsHeadingSameWay;
         double widthMinusOverlap = config.ActualToolWidth - config.Tool.Overlap;
         double distAway = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset,
-            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, isHeadingSameWay));
+            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, isHeadingSameWay)) + draftOffset;
 
         if (cycleCounter % 50 == 0)
         {

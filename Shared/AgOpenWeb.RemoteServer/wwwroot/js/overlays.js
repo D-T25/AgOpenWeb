@@ -127,9 +127,24 @@ let lbHalfW = 0; // from the centre to the readout's right end (average included
 let lbCy = 70, steerCy = 84; // screen y of the readout row's and the steer bar slot's centres
 let lbSteerH = -1;
 const lbSteer = document.getElementById('lb-steer');
+const toolLbText = document.getElementById('tool-lightbar-text');
 const LB_TRAM_W = 38; // a tram dot and its gap from the readout, at HUD scale 1
 const LB_LEFT = '#ff7a3d', LB_RIGHT = '#39FF6A'; // as lightbarSk: steer left / steer right, on line
 function updateLightbarText() {
+  const toolOn = !!(config && config.tool && config.tool.continuousDraftEnabled
+    && config.autosteer && config.autosteer.guidanceBarOn && config.autosteer.lightbarEnabled
+    && tick && tick.guidanceActive);
+  if (toolLbText) {
+    if (toolOn && tick && tick.implementGpsErrorValid) {
+      const x = tick.implementCrossTrackError || 0;
+      const direction = x > 0.005 ? 'R' : x < -0.005 ? 'L' : '·';
+      toolLbText.textContent = `Drill ${fmtUnit(Math.abs(x), 'draft', 0)} ${direction}`;
+      toolLbText.hidden = false;
+    } else if (toolOn && tick && tick.implementDualAttitudeUnavailable) {
+      toolLbText.textContent = tr('Passive paused: drill heading or roll unavailable');
+      toolLbText.hidden = false;
+    } else toolLbText.hidden = true;
+  }
   const cfg = config && config.autosteer;
   // AgOpenGPS: On/Off shows or hides the bar, whatever its style; light bar or steer bar
   // is the style, and both show the distance from the line here (#479).
@@ -689,6 +704,7 @@ const RN = {
   cycle: document.getElementById('rn-cycle'), cycleBack: document.getElementById('rn-cycleback'),
   autoTrack: document.getElementById('rn-autotrack'), autoTrackI: document.getElementById('rn-autotrack-i'),
   steerI: document.getElementById('rn-steer-i'), readonly: document.getElementById('rn-readonly'),
+  passive: document.getElementById('rn-passive'),
 };
 // Swap an icon only when it actually changes (no per-frame churn).
 function rnIcon(img, name) { if (img && !img.src.endsWith(name)) img.src = '/icons/' + name; }
@@ -742,6 +758,10 @@ function renderRightNav() {
   // Engaged but the module isn't steering (kickout / switch / button): red, like
   // AgOpenGPS's steer circle (#126).
   RN.steerI.parentElement.classList.toggle('not-steering', !!(op.autoSteer && op.moduleNotSteering));
+  const passiveOn = !!(config && config.tool && config.tool.continuousDraftEnabled);
+  RN.passive.classList.toggle('active', passiveOn);
+  RN.passive.setAttribute('aria-pressed', passiveOn ? 'true' : 'false');
+  RN.passive.title = passiveOn ? tr('Passive implement guidance on') : tr('Passive implement guidance off');
 }
 
 // Auto-U-turn approach indicator (upper-right): direction arrow + distance to trigger +

@@ -428,7 +428,10 @@ public sealed class SceneProjector : System.IDisposable
                    && _config.ActualToolWidth > _config.Vehicle.TrackWidth ? 16 : 0),
             _state.Field.IsOutOfBounds,
             _state.Guidance.IsContourMode ? _state.Guidance.ContourAhead : 0,
-            _state.Guidance.ContourAheadM);
+            _state.Guidance.ContourAheadM,
+            _state.Guidance.ImplementCrossTrackError,
+            _state.Guidance.ImplementGpsErrorValid,
+            _state.Guidance.ImplementDualAttitudeUnavailable);
     }
 
     // Top status-bar readouts (Phase 1). All state-projected: fix/age/sats from
@@ -870,7 +873,9 @@ public sealed class SceneProjector : System.IDisposable
                 t.Zones, zones, t.IsMultiColoredSections, colors, (int)t.SingleCoverageColor,
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
-                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth),
+                t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth,
+                t.ContinuousDraftEnabled, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight,
+                t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
