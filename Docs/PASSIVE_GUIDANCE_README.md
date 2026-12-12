@@ -36,7 +36,7 @@ use the matched drill firmware with the `D0/D1` attitude flag described below. T
 continues to send tractor GPS to its normal port. Standard GGA/GNS + VTG + HPR streams can
 also be sent directly to UDP 9990.
 
-This uses Renato's firmware as a separate GPL-3.0-licensed hardware component; its source is
+This uses Renato's firmware as a separately licensed hardware component; its source is
 not copied into this AgOpenWeb branch. The separate-port arrangement follows the approach in
 [Renato's AgOpenWeb PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484), with independent
 GPS receive/routing code here.
@@ -165,5 +165,5 @@ reported for this implementation.
 
 The AgOpenWeb repository's [LICENSE.md](../LICENSE.md) is Apache-2.0. The rewritten passive
 controller, implement GPS receiver, working-point projection, and curve projection files also
-carry Apache-2.0 SPDX headers. This is the independent rewrite; the Twol GPL passive
+carry Apache-2.0 SPDX headers. This is the independent rewrite; the Twol passive
 implementation was not carried into these files.
