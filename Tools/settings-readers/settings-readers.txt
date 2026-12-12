@@ -1418,6 +1418,7 @@ tool.offset
   writes   ToolConfig.Offset
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
+  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
@@ -1449,6 +1450,7 @@ tool.offsetSide
   writes   ToolConfig.Offset
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
+  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
@@ -1480,6 +1482,7 @@ tool.overlap
   writes   ToolConfig.Overlap
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
+  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
@@ -1525,6 +1528,7 @@ tool.overlapSide
   writes   ToolConfig.Overlap
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
+  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
