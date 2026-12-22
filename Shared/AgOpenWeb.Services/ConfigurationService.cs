@@ -172,6 +172,8 @@ public class ConfigurationService(
         // Failure leaves the tool/sections sub-store as the v1 reader (or
         // CreateDefaultProfile path) populated it.
         Store.Simulator.Preview = null;
+        Store.Simulator.ClearLiveSession();
+        Store.Simulator.LiveCalibration = null;
         Store.Simulator.SavedCalibration = null;
         Store.Simulator.LegacyCalibration = null;
         toolProfileService.Load(toolName, Store);

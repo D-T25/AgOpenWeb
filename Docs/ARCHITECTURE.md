@@ -922,6 +922,12 @@ the host is busy. The host compares engagement and preview identities before app
 a delayed result. A stale result cannot cancel a new engagement or overwrite a replacement
 calibration. Data-quality warnings alone do not steer the tractor.
 
+For a live test, the host accepts `passive.response` and binds the request to the
+current T engagement. On the GPS worker, `LiveResponse` temporarily replaces feedback
+with signed AB targets while the receiver keeps measuring the working center.
+The host checks the session, profile and geometry before saving both results.
+`LiveCurveLimit` bounds the separately armed prediction before the combined offset cap.
+
 In simulation, `DrillMotionSource` owns the drift model for one session. The tool
 position writer samples the displacement once. Rendering and simulated GPS use that
 sample. Ending the session invalidates the sample. The GPS worker reads the selected

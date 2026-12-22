@@ -7,8 +7,8 @@ sideways as needed to bring a trailing implement back onto the pass. The control
 not steer the implement directly.
 
 > **Experimental.** Field validation is pending. Live guidance uses Twol feedback on
-> straight AB passes and supported saved curves. Predictive Curve Compensation,
-> hillside trim and two-sided calibration run only in software simulation.
+> straight AB passes and supported saved curves. Live response calibration steers the tractor.
+> Live curve prediction requires separate arming. Hillside trim remains simulation only.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ the implement GPS listener closed and refuses passive commands when disabled.
 
 With the feature available, the T wheel, Passive tab, implement lightbar and
 drill simulator are available together. Curve Compensation stays a per-tool
-simulator option. The globe can appear with the T wheel disengaged when the
+setting. The globe can appear with the T wheel disengaged when the
 simulator has a tool pose or the receiver has a fresh position. A no-fix
 message or more than 1.25 seconds without a new fix clears the live globe.
 
@@ -95,9 +95,7 @@ The adjustment scales tracking gain and the rate limits for correction and relea
 The maximum correction and antenna measurements are under **Antenna and correction limits**.
 
 **Curve Compensation** is off by default. In software simulation it adds geometry-based
-prediction to Twol on bends. Off leaves ordinary Twol feedback active on curves. Live
-steering does not use this prediction or the simulator calibration. The initial response
-estimate is 1.2 seconds.
+prediction to Twol on bends. Off leaves ordinary Twol feedback active on curves. The simulator starts with a 1.2 second estimate. Live prediction requires a measured result.
 
 With Curve Compensation enabled the software simulator adds up to 5 cm of outward
 tractor correction for slowly changing inside error, limited to 25% of the geometric
@@ -114,9 +112,39 @@ left drift. Hold steady speed throughout. Each test times tractor motion opposit
 drift to 63% of the first correction of at least 2 cm. Both must succeed. Curve preview
 uses the mean delay. The host saves both times for comparison.
 
+### Live Implement Response Calibration
+
+**Experimental and unverified on machinery.** Use only in a controlled test area with a
+qualified operator at the controls, clear of people, equipment, edges and obstacles.
+Confirm the physical steering override works first. A target of 10 cm each way does
+not bound actual travel. Disengage AutoSteer immediately for unexpected movement.
+Cancel removes the test target and allows ordinary guidance to continue.
+
+With SIM off, select the tractor and trailing tool profiles and verify antenna and hitch
+measurements. Both receivers must have RTK fix. On a clear straight AB pass with
+AutoSteer and Passive engaged, maintain 0.7–3 m/s. Start centered, select **Calibrate
+Implement** on the Passive tab and review the steering confirmation.
+
+1. After two seconds centered, the tractor target moves 10 cm right of its normal
+   position. The implement pass stays fixed. Feedback pauses during this maneuver.
+2. The test times the tractor to 63.2% of the requested movement. Once the tractor
+   reaches 7.5 cm and the implement reaches 6.5 cm, the tractor target returns to normal.
+3. Recovery time ends when the implement returns within 2.5 cm and stays there.
+   Both tractor and implement must settle for two seconds before the left test or completion.
+4. A speed change over 15%, a turn, a different pass, invalid RTK, disengagement or a
+   timeout interrupts the test. An incomplete run leaves the last saved result intact.
+
+The display lists right and left tractor and recovery times in seconds. The host saves
+them per equipment pair in `Calibrations/live-response.json`. Curve prediction uses
+the mean tractor time. Implement recovery is diagnostic. Repeat after steering or
+geometry changes. Enable **Curve Compensation** and confirm **Arm live curves**
+for the current T engagement. Prediction ramps by up to 10 cm/s and is limited to
+20 cm within the overall correction limit. After implement signal loss, re-engage
+Passive manually and arm live curves again. Simulator data cannot arm live prediction.
+
 ### Calibration storage
 
-Select the tractor and implement profiles before starting calibration. The host keeps
+For simulation, select the tractor and implement profiles before starting calibration. The host keeps
 both response times and their mean in `Calibrations/passive.json` under the tools
 directory. Each pair has a separate record. For example, calibrating Tractor B with
 the drill leaves Tractor A's drill calibration intact.

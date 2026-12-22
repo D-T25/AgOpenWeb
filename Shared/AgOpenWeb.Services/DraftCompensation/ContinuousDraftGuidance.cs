@@ -103,7 +103,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
         double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null,
         bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null,
-        int aggressiveness = 100)
+        int aggressiveness = 100, bool holdFeedback = false)
     {
         ImplementGpsFix? fix = simulatedFix ?? _receiver.LatestFix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
@@ -212,6 +212,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
+            // Keep measuring the implement without accumulating corrections against the test.
+            if (holdFeedback) return _controller.OffsetMeters;
             // Use Twol's manual controller with its default tuning: no preview, four-second
             // correction interval, unity gains and early correction enabled.
             return _controller.Update(fix.ReceivedUtc, targetError,

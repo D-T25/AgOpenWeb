@@ -156,8 +156,27 @@ if (rnRoot) {
 
 const calibrationBtn = document.getElementById('preview-cal');
 calibrationBtn.onclick = () => {
-  if (iHoldControl && !calibrationBtn.disabled)
-    transport.send('sim.preview|' + (config.tool.previewSeconds < 0 ? 'off' : 'calibrate'));
+  if (!iHoldControl || calibrationBtn.disabled || !statusBar) return;
+  const cancel = config.tool.previewSeconds < 0;
+  if (statusBar.simEnabled) return transport.send('sim.preview|' + (cancel ? 'off' : 'calibrate'));
+  if (cancel) return transport.send('passive.response|off');
+  showConfirm('Start Implement Response Calibration?',
+    'Experimental. The tractor will steer right and left with 10 cm targets. Actual travel can exceed these targets. Use a clear test area with the operator ready to disengage AutoSteer.',
+    () => {
+      if (iHoldControl && statusBar && !statusBar.simEnabled && !calibrationBtn.disabled &&
+          !(config.tool.previewSeconds < 0)) transport.send('passive.response|measure');
+    });
+};
+const liveCurves = document.getElementById('live-curves');
+liveCurves.onclick = () => {
+  if (!iHoldControl || liveCurves.disabled || !statusBar || statusBar.simEnabled) return;
+  if (config.tool.previewStatus.startsWith('Live curves armed')) {
+    transport.send('passive.response|off');
+    return;
+  }
+  showConfirm('Arm live curve compensation?',
+    'Experimental. This changes real tractor steering on curves for this T-wheel engagement. Verify clearance and be ready to disengage.',
+    () => { if (iHoldControl && !statusBar?.simEnabled) transport.send('passive.response|enable'); });
 };
 const passiveGains = [...document.querySelectorAll('.drill-gain')].map(el => ({
   out:el.querySelector('output'), buttons:el.querySelectorAll('button')
@@ -195,9 +214,10 @@ function renderPassiveControls() {
     buttons[1].disabled = !iHoldControl || gain >= 150;
   }
   const running = t.previewSeconds < 0;
-  const reason = !statusBar?.simEnabled ? 'Enable SIM to calibrate.'
+  const sim = !!statusBar?.simEnabled;
+  const reason = !statusBar ? 'Waiting for receiver status.'
     : t.type !== 3 || t.trailingHitchLength <= .5 ? 'Select a trailing tool and enter its hitch length.'
-    : activeDrill().slice(0,2).some(Boolean) ? 'Apply Level in SIM → Drill first.'
+    : sim && activeDrill().slice(0,2).some(Boolean) ? 'Apply Level in SIM → Drill first.'
     : !tick?.implementGpsErrorValid || scene?.toolPass?.length !== 2 ? 'Drive a straight AB pass with Passive and AutoSteer on.'
     : Math.abs(tick.implementCrossTrackError) > .025 ? 'Wait for the drill to center.' : '';
   calibrationBtn.disabled = !iHoldControl || (!running && !!reason);
@@ -210,6 +230,15 @@ function renderPassiveControls() {
     status.dataset.state = t.previewSeconds > 0 ? 'ready' : 'warn';
   }
   const help = document.getElementById('drill-help');
-  const note = running ? 'Hold steady speed through both tests.' : reason || 'Tests 25 cm of right drift, then left drift.';
+  const armed = !sim && message?.startsWith('Live curves armed');
+  liveCurves.hidden = sim || !statusBar;
+  liveCurves.disabled = !iHoldControl || (!armed && (running || !t.curveCompensation ||
+    !(t.previewSeconds > 0) || !tick?.implementGpsErrorValid));
+  liveCurves.textContent = armed ? 'Disarm live curves' : 'Arm live curves';
+  document.getElementById('response-mode').textContent = sim
+    ? 'SIM only. Simulated measurements cannot enable live prediction.'
+    : 'Live calibration steers the tractor right and left. Turn on Curve Compensation and arm live curves separately after calibration.';
+  const note = running ? (sim ? 'Hold steady speed through both tests.' : 'Stay on one straight pass at steady speed. Do not force a steering change.')
+    : reason || (sim ? 'Tests 25 cm of right drift, then left drift.' : 'Center on a clear test pass at 0.7–3 m/s. Hold steady speed.');
   if (help.textContent !== note) help.textContent = note;
 }

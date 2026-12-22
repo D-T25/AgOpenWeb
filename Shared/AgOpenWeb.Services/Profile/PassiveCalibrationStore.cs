@@ -13,25 +13,26 @@ namespace AgOpenWeb.Services.Profile;
 public static class PassiveCalibrationStore
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private static string FileName(string directory) => Path.Combine(directory, "Calibrations", "passive.json");
+    private static string FileName(string directory, bool live) =>
+        Path.Combine(directory, "Calibrations", live ? "live-response.json" : "passive.json");
 
     private static bool Valid(Calibration? c) => c is { Seconds: >= .1 and <= 5, Settings: { } s }
         && !string.IsNullOrWhiteSpace(s.Vehicle) && !string.IsNullOrWhiteSpace(s.Tool)
         && c.LeftDriftSeconds is 0 or (>= .1 and <= 5)
         && c.RightDriftSeconds is 0 or (>= .1 and <= 5);
 
-    private static List<Calibration> Read(string directory, bool writing)
+    private static List<Calibration> Read(string directory, bool writing, bool live = false)
     {
-        var result = AtomicJsonFile.Read<List<Calibration>>(FileName(directory), Options,
+        var result = AtomicJsonFile.Read<List<Calibration>>(FileName(directory, live), Options,
             rows => rows.All(Valid), quarantineOnFailure: false);
         if (writing && !result.Loaded && result.Outcome != LoadOutcome.Missing)
             throw new InvalidDataException("The calibration file is damaged. Restore it before saving.");
         return result.Value ?? new();
     }
 
-    private static void Write(string directory, List<Calibration> rows)
+    private static void Write(string directory, List<Calibration> rows, bool live = false)
     {
-        string path = FileName(directory);
+        string path = FileName(directory, live);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         AtomicJsonFile.WriteJson(path, rows, Options);
     }
@@ -55,12 +56,18 @@ public static class PassiveCalibrationStore
                 rows.Add(imported);
             }
         }
-        var saved = rows.Find(c => Pair(c, store.ActiveVehicleProfileName, store.ActiveToolProfileName));
-        // Use the exact spelling selected by the host for the case-sensitive snapshot comparison.
-        sim.SavedCalibration = saved == null ? null : saved with
+        sim.ClearLiveSession();
+        sim.SavedCalibration = Select(rows);
+        sim.LiveCalibration = Select(Read(directory, false, live: true));
+        Calibration? Select(List<Calibration> source)
         {
-            Settings = saved.Settings with { Vehicle = store.ActiveVehicleProfileName, Tool = store.ActiveToolProfileName }
-        };
+            var saved = source.Find(c => Pair(c, store.ActiveVehicleProfileName, store.ActiveToolProfileName));
+            // Use the exact spelling selected by the host for the case-sensitive snapshot comparison.
+            return saved == null ? null : saved with
+            {
+                Settings = saved.Settings with { Vehicle = store.ActiveVehicleProfileName, Tool = store.ActiveToolProfileName }
+            };
+        }
     }
 
     internal static void Migrate(string directory, ConfigurationStore store)
@@ -75,23 +82,35 @@ public static class PassiveCalibrationStore
         store.Simulator.LegacyCalibration = null;
     }
 
-    public static void Save(string directory, ConfigurationStore store, Calibration value)
+    public static void Save(string directory, ConfigurationStore store, Calibration value, bool live = false)
     {
         if (!Valid(value) || !value.Matches(store))
             throw new InvalidDataException("Calibration does not match the active equipment.");
-        Migrate(directory, store);
-        var rows = Read(directory, true);
+        if (live && (value.LeftRecovery is not (>= .1 and <= 15) || value.RightRecovery is not (>= .1 and <= 15) ||
+            value.LeftDriftSeconds == 0 || value.RightDriftSeconds == 0 ||
+            Math.Abs(value.Seconds - (value.LeftDriftSeconds + value.RightDriftSeconds)/2) > .0001))
+            throw new InvalidDataException("Both live response times are required.");
+        if (!live) Migrate(directory, store);
+        var rows = Read(directory, true, live);
         rows.RemoveAll(c => Pair(c, store.ActiveVehicleProfileName, store.ActiveToolProfileName));
         rows.Add(value);
-        Write(directory, rows);
-        store.Simulator.SavedCalibration = value;
+        Write(directory, rows, live);
+        if (live) store.Simulator.LiveCalibration = value;
+        else store.Simulator.SavedCalibration = value;
     }
 
     internal static void ChangeProfile(string directory, ConfigurationStore store, bool vehicle,
         string oldName, string? newName)
     {
         Migrate(directory, store);
-        var rows = Read(directory, false);
+        ChangeFile(directory, store, vehicle, oldName, newName, false);
+        ChangeFile(directory, store, vehicle, oldName, newName, true);
+    }
+
+    private static void ChangeFile(string directory, ConfigurationStore store, bool vehicle,
+        string oldName, string? newName, bool live)
+    {
+        var rows = Read(directory, false, live);
         bool Affected(Calibration c) => Same(vehicle ? c.Settings.Vehicle : c.Settings.Tool, oldName);
         if (!rows.Any(Affected)) return;
         var moved = rows.Where(Affected).ToList();
@@ -105,10 +124,18 @@ public static class PassiveCalibrationStore
                 rows.Add(c with { Settings = s });
             }
         }
-        Write(directory, rows);
-        var active = store.Simulator.SavedCalibration;
+        Write(directory, rows, live);
+        var active = live ? store.Simulator.LiveCalibration : store.Simulator.SavedCalibration;
         if (active != null && Affected(active))
-            store.Simulator.SavedCalibration = newName == null ? null : rows.Find(c => Pair(c,
+        {
+            var renamed = newName == null ? null : rows.Find(c => Pair(c,
                 vehicle ? newName : active.Settings.Vehicle, vehicle ? active.Settings.Tool! : newName));
+            if (live)
+            {
+                store.Simulator.ClearLiveSession();
+                store.Simulator.LiveCalibration = renamed;
+            }
+            else store.Simulator.SavedCalibration = renamed;
+        }
     }
 }

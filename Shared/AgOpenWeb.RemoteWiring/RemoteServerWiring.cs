@@ -121,6 +121,10 @@ public static partial class RemoteServerWiring
                                     vm.IsSimulatorPanelVisible = ps.State.SimulatorPanelVisible;
                                     return;
                                 }
+                                case "passive.response":
+                                    if (!vm.IsSimulatorEnabled)
+                                        AgOpenWeb.Services.DraftCompensation.PassiveHost.LiveCommand(commandStore, arg);
+                                    return;
                                 case "sim.receiver":
                                 case "sim.preview":
                                 case "sim.drill":

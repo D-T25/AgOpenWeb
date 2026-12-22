@@ -5,7 +5,7 @@ using AgOpenWeb.Models.Base;
 
 namespace AgOpenWeb.Services.DraftCompensation;
 
-/// <summary>Simulator-only drawbar feedforward. All distances are metres in pass order.</summary>
+/// <summary>Drawbar feedforward for simulation and explicitly armed live curves. All distances are metres in pass order.</summary>
 internal static class CurvePreview
 {
     // At steady curvature, trim only measured inside error. Fade the trim as

@@ -27,6 +27,10 @@ public sealed class PassiveGuidanceService : IDisposable
     private readonly ContinuousDraftGuidance _draftGuidance;
     private readonly ImplementGpsSimulator _simulator = new();
     private readonly DrillCalibration _calibration = new();
+    private readonly Func<double> _seconds;
+    private SimulatorConfig.PreviewSetting? _stopped;
+    private readonly LiveResponse _response = new();
+    private readonly LiveCurveLimit _curveLimit = new();
     private readonly object _snapshotGate = new();
     private PassiveDiagnostics _last;
     public PassiveDiagnostics Diagnostics { get { lock (_snapshotGate) return _last; } }
@@ -35,10 +39,11 @@ public sealed class PassiveGuidanceService : IDisposable
 
     public PassiveGuidanceService(ConfigurationStore config) : this(config, () => DateTime.UtcNow) { }
 
-    internal PassiveGuidanceService(ConfigurationStore config, Func<DateTime> clock)
+    internal PassiveGuidanceService(ConfigurationStore config, Func<DateTime> clock, Func<double>? seconds = null)
     {
         _config = config;
         _clock = clock;
+        _seconds = seconds ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
         var receiver = new ImplementGpsUdpReceiver(() => config.Connections.GpsUpdateRate);
         DataSensors = receiver.DataSensors;
         _draftGuidance = new(receiver, clock);
@@ -75,6 +80,8 @@ public sealed class PassiveGuidanceService : IDisposable
         var arm = config.Tool.CapturePassiveArm();
         var sim = config.Simulator;
         var preview = sim.Preview;
+        var liveTest = sim.LiveTest;
+        bool testing = !simulatorEnabled && liveTest is { Seconds: < 0 };
         var receiverMode = virtualOnly ? sim.DrillReceiver : SimulatorConfig.ReceiverTest.Normal;
         bool lost = receiverMode == SimulatorConfig.ReceiverTest.Lost;
         Active = _draftGuidance.CheckLiveSignal(config.Tool, simulatorEnabled, arm) && !lost;
@@ -94,7 +101,7 @@ public sealed class PassiveGuidanceService : IDisposable
                 track!, headingPlane, nominalOffset, Active, autoSteerEngaged,
                 reverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
                 tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, tool.PassiveAggressiveness);
+                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, tool.PassiveAggressiveness, testing);
         }
         else
         {
@@ -103,10 +110,40 @@ public sealed class PassiveGuidanceService : IDisposable
         }
         if (!simulatorEnabled) _simulator.Reset();
         double feedback = draftOffset;
-        if (virtualOnly && !lost && (Active || preview != null))
+        bool liveValid = !simulatorEnabled && !sim.Enabled && Active && tractorFixed && supportedPass
+            && track != null && autoSteerEngaged && !reverse && !isInYouTurn && !isYouTurnTriggered
+            && _draftGuidance.HasValidImplementError && RigGeometry.Mount(config.Tool) == ToolMount.Trailing
+            && config.Tool.TrailingHitchLength > .5 && double.IsFinite(pos.Speed+headingRad+feedback)
+            && _draftGuidance.LiveFix is { } liveFix && (_clock()-liveFix.ReceivedUtc).TotalSeconds is >= 0 and <= .5;
+        var measured = sim.LiveCalibration;
+        bool liveCurve = liveValid && arm != null && track is { IsABLine: false } && measured != null && liveTest == null && ReferenceEquals(sim.LiveArm, arm)
+            && config.Tool.CurveCompensation && sim.LiveReady(config) && ReferenceEquals(measured, sim.LiveCalibration) && nominalCurve != null;
+        if (!liveCurve) _curveLimit.Reset();
+        if (testing && liveTest != null)
+        {
+            bool measuring = !ReferenceEquals(_stopped, liveTest) && liveValid && arm != null && config.Tool.DraftMaximumOffsetMeters >= .1 && track!.IsABLine && ReferenceEquals(liveTest.Engagement, arm)
+                && liveTest.Rig == RigGeometry.Stamp(config.Vehicle, config.Tool)
+                && liveTest.Baseline == SimulatorConfig.ResponseSettings.Capture(config);
+            draftOffset = 0;
+            var next = measuring
+                ? _response.Step(liveTest, track!, Models.Track.PassGeometry.Offset(track, passNumber,
+                    config.ActualToolWidth-config.Tool.Overlap, nudgeOffset), driftedEasting, driftedNorthing,
+                    headingRad, pos.Speed, feedback, _draftGuidance.ImplementCrossTrackErrorMeters,
+                    _seconds(), out draftOffset, config.Tool.Offset)
+                : liveTest with { Seconds = 0, Status = "Measurement stopped. Check RTK, straight pass and engagement." };
+            if (!ReferenceEquals(next, liveTest))
+            {
+                if (next.Seconds == 0) _stopped = liveTest;
+                Change = new(Change.Disarm, liveTest, next);
+                _draftGuidance.Reset();
+            }
+            if (!ReferenceEquals(sim.LiveTest, liveTest) || !ReferenceEquals(arm, config.Tool.CapturePassiveArm()))
+                draftOffset = 0;
+        }
+        if (liveCurve || (simulatorEnabled && virtualOnly && !lost && (Active || preview != null)))
         {
             var tool = config.Tool;
-
+            if (liveCurve) preview = null;
             bool sameRig = RigGeometry.Mount(tool) == ToolMount.Trailing && tool.TrailingHitchLength > .5
                 && (preview == null || preview.Rig == RigGeometry.Stamp(config.Vehicle, tool));
             bool valid = sameRig && _draftGuidance.HasValidImplementError && !isInYouTurn && !isYouTurnTriggered;
@@ -146,13 +183,16 @@ public sealed class PassiveGuidanceService : IDisposable
                 {
                     double feed = CurvePreview.Offset(path, track.IsClosed, driftedEasting, driftedNorthing,
                         headingRad, pos.Speed, guidance.GoalLookAhead(pos.Speed * 3.6),
+                        liveCurve ? measured!.Seconds :
                         sim.ForProfile(config) is { } saved && saved.Matches(config) ? saved.Seconds : 1.2,
                         tool.TrailingHitchLength, RigGeometry.AttachX(config.Vehicle, tool), tool.TrailingToolToPivotLength,
                         Feedback.ProjectedSegment);
                     double cap = tool.DraftMaximumOffsetMeters;
                     double trim = CurvePreview.InsideTrim(feed, _draftGuidance.FilteredError, _draftGuidance.ErrorRate);
-                    prediction = feed + trim;
-                    draftOffset = Math.Clamp(draftOffset + feed + trim, -cap, cap);
+                    prediction = liveCurve
+                        ? _curveLimit.Apply(arm!, track, passNumber, feed + trim, _seconds())
+                        : feed + trim;
+                    draftOffset = Math.Clamp(draftOffset + prediction, -cap, cap);
                 }
             }
         }

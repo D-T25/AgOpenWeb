@@ -50,26 +50,63 @@ public static class PassiveHost
         }
     }
 
+    public static void LiveCommand(ConfigurationStore config, string action)
+    {
+        var sim = config.Simulator;
+        if (sim.Enabled) return;
+        if (action == "off") { sim.ClearLiveSession(); return; }
+        var arm = config.Tool.CapturePassiveArm();
+        if (arm == null || Models.Tool.RigGeometry.Mount(config.Tool) != Models.Tool.ToolMount.Trailing
+            || config.Tool.TrailingHitchLength <= .5) return;
+        if (action == "measure" && sim.LiveTest is not { Seconds: < 0 })
+        {
+            sim.LiveArm = null;
+            sim.LiveTest = new(-1, Models.Tool.RigGeometry.Stamp(config.Vehicle, config.Tool),
+                "Testing right and left · hold speed", SimulatorConfig.ResponseSettings.Capture(config),
+                Engagement: arm, RequestedAt: System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
+        }
+        if (action == "enable" && sim.LiveTest is not { Seconds: < 0 } &&
+            config.Tool.CurveCompensation && sim.LiveReady(config))
+        {
+            sim.LiveTest = null;
+            sim.LiveArm = arm;
+        }
+    }
+
     public static string? ApplyChange(ConfigurationStore config, IConfigurationService profiles,
         PassiveSettingsChange change)
     {
         if (change.Disarm != null && ReferenceEquals(change.Disarm, config.Tool.CapturePassiveArm()))
+        {
             config.Tool.ContinuousDraftEnabled = false;
+            config.Simulator.ClearLiveSession();
+        }
 
         // Ignore repeated results and sessions cancelled or replaced since this fix.
-        if (change.Expected == null || !ReferenceEquals(change.Expected, config.Simulator.Preview)) return null;
-        if (change.Next is not { Seconds: > 0, Baseline: { } baseline } completed)
+        if (change.Expected == null) return null;
+        bool live = change.Expected.Engagement != null;
+        var sim = config.Simulator;
+        if (!ReferenceEquals(change.Expected, live ? sim.LiveTest : sim.Preview)) return null;
+        if (live && (sim.Enabled || !ReferenceEquals(change.Expected.Engagement, config.Tool.CapturePassiveArm())))
         {
-            config.Simulator.Preview = change.Next;
+            sim.ClearLiveSession();
             return null;
         }
-        config.Simulator.Preview = null;
+        if (change.Next is not { Seconds: > 0, Baseline: { } baseline } completed)
+        {
+            if (live) sim.LiveTest = change.Next;
+            else sim.Preview = change.Next;
+            return null;
+        }
+        if (live) sim.ClearLiveSession();
+        else sim.Preview = null;
         if (baseline != SimulatorConfig.ResponseSettings.Capture(config)
             || completed.Rig != Models.Tool.RigGeometry.Stamp(config.Vehicle, config.Tool)) return null;
         try
         {
             Profile.PassiveCalibrationStore.Save(profiles.ToolsDirectory, config,
-                new(completed.Seconds, baseline, completed.RightDriftSeconds, completed.LeftDriftSeconds));
+                new(completed.Seconds, baseline, completed.RightDriftSeconds, completed.LeftDriftSeconds,
+                    completed.RightRecovery, completed.LeftRecovery), live);
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
         {

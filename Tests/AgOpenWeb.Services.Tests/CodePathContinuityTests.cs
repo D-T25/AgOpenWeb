@@ -320,6 +320,7 @@ public class CodePathContinuityTests
         "TramSystems.json", "TramConfig.json", "HeadlandSegments.json",
         "window.json", // the desktop window's size, place and maximized state, as AgOpenGPS keeps them (#571)
         ".AutoSteer.json", ".tool.xml", ".env.xml",
+        "live-response.json", // Separate real tractor response data (Docs/PASSIVE_GUIDANCE_README.md).
         "passive.json", // Simulator calibration belongs to a vehicle/tool pair (Docs/PASSIVE_GUIDANCE_README.md).
         // Bug report dump
         "gps_data_log.csv", "logs.txt", "system_info.txt", "ntrip_rtcm.txt",

@@ -46,6 +46,7 @@ dotnet run --project Tools/settings-readers -- --check
 
 | Question | Tests to inspect |
 |---|---|
+| What checks the experimental live maneuver? | `LiveResponseTests` exercises synthetic positions and receiver packets, AB reversal, interruption, separate storage and curve arming. Hardware response and physical clearance remain unverified. |
 | Does the master switch isolate saved Passive settings? | `DisabledPassiveTests` compares two drives on the same build with the feature disabled. |
 | Does antenna placement change the calculated working center? | `PassiveOffsetTests` covers AB lines, arcs, both directions and left or right drift. |
 | Can a receiver fault re-arm correction? | `ImplementGpsUdpReceiverTests`, `PassiveHostTests` and `DataQualityTests` cover interruption, delayed results and receiver warnings. |

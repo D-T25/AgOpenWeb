@@ -7,7 +7,7 @@
 >
 > [Setup and receiver requirements](Docs/PASSIVE_GUIDANCE_README.md) · [Validation results](Docs/PASSIVE_GUIDANCE_README.md#tests-and-current-validation) · [Run the test course](Tests/AgOpenWeb.VehicleToolScenarios.Tests/README.md#passive-guidance-course)
 >
-> Experimental. Predictive drawbar corrections and calibration are simulator-only. Field validation is pending.
+> Experimental. Live calibration deliberately steers the tractor. Live prediction requires separate arming. Field validation is pending.
 
 [![CI](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml/badge.svg?branch=develop)](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml)
 [![Translation status](https://hosted.weblate.org/widget/agopengps/agopenweb/svg-badge.svg)](https://hosted.weblate.org/projects/agopengps/agopenweb/)
@@ -82,8 +82,7 @@ Keep tractor GPS on its usual port. Send implement GPS to UDP **9990** and check
 `$PAOGI` needs the attitude validity flag. Routing packets to the right port alone
 does not establish a usable heading.
 
-Live correction uses Twol feedback. Predictive compensation and two-sided calibration
-are simulator-only. Field validation is pending. See the
+Live correction uses Twol feedback. Experimental [live calibration](Docs/PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) and curve prediction require operator action. Field validation is pending. See the
 [GPS cycle](Docs/ARCHITECTURE.md#passive-implement-guidance) and
 [test coverage](Docs/TESTING.md#passive-guidance-checks).
 

@@ -86,4 +86,38 @@ public class PassiveHostTests
         Command("sim.drill", "10,0,80,2");
         Assert.That(sim.Drill, Is.Null);
     }
+
+    [Test]
+    public void LiveResultsRespectCancellationAndRequireFreshCurveArming()
+    {
+        var sim = _config.Simulator;
+        _config.Tool.SetToolType("trailing");
+        _config.Tool.TrailingHitchLength = 6;
+        _config.Tool.CurveCompensation = true;
+        _config.Tool.ContinuousDraftEnabled = true;
+        PassiveHost.LiveCommand(_config, "measure");
+        Assert.That(sim.LiveTest, Is.Null);
+        _vm.IsSimulatorEnabled = false;
+        _config.Tool.ContinuousDraftEnabled = true;
+        PassiveHost.LiveCommand(_config, "measure");
+        var first = sim.LiveTest!;
+        Assert.That(first, Is.Not.Null);
+        var done = first with { Seconds = 1.25, LeftDriftSeconds = 1, RightDriftSeconds = 1.5,
+            LeftRecovery = 3, RightRecovery = 2 };
+        PassiveHost.LiveCommand(_config, "off");
+        Apply(new(null, first, done));
+        Assert.That(sim.LiveCalibration, Is.Null);
+        PassiveHost.LiveCommand(_config, "measure");
+        var current = sim.LiveTest!;
+        Apply(new(null, current, done));
+        Assert.That(sim.LiveReady(_config), Is.True);
+        Assert.That(sim.SavedCalibration, Is.Null);
+        Assert.That(sim.LiveArm, Is.Null);
+        PassiveHost.LiveCommand(_config, "enable");
+        Assert.That(sim.LiveArm, Is.Not.Null);
+        Apply(new(_config.Tool.CapturePassiveArm(), null, null));
+        Assert.That(sim.LiveArm, Is.Null);
+        Assert.That(_config.Tool.ContinuousDraftEnabled, Is.False);
+        Assert.That(sim.LiveReady(_config), Is.True);
+    }
 }

@@ -29,7 +29,7 @@ public class SimulatorConfig : SettingsObject
                 c.ActiveToolProfileName);
         }
     }
-    public sealed record Calibration(double Seconds, ResponseSettings Settings, double RightDriftSeconds = 0, double LeftDriftSeconds = 0)
+    public sealed record Calibration(double Seconds, ResponseSettings Settings, double RightDriftSeconds = 0, double LeftDriftSeconds = 0, double RightRecovery = 0, double LeftRecovery = 0)
     {
         public bool Matches(ConfigurationStore store) => Seconds is >= .1 and <= 5
             && Settings == ResponseSettings.Capture(store);
@@ -37,6 +37,22 @@ public class SimulatorConfig : SettingsObject
 
     // Host publishes the selected immutable record. GPS never reads files.
     public volatile Calibration? SavedCalibration;
+    // Live measurements have a separate file and never drive simulator disturbances.
+    public volatile Calibration? LiveCalibration;
+    public volatile PreviewSetting? LiveTest;
+    public volatile object? LiveArm;
+
+    public void ClearLiveSession()
+    {
+        LiveTest = null;
+        LiveArm = null;
+    }
+
+    public bool LiveReady(ConfigurationStore config) =>
+        LiveCalibration is { RightDriftSeconds: >= .1 and <= 5, LeftDriftSeconds: >= .1 and <= 5 } c
+        && c.RightRecovery is >= .1 and <= 15 && c.LeftRecovery is >= .1 and <= 15
+        && c.Matches(config) && Math.Abs(c.Seconds - (c.RightDriftSeconds+c.LeftDriftSeconds)/2) < .0001;
+
     public Calibration? LegacyCalibration;
 
     public Calibration? ForProfile(ConfigurationStore store)
@@ -52,7 +68,7 @@ public class SimulatorConfig : SettingsObject
     public enum ReceiverTest { Normal, Noise, Delay, Lost }
     public volatile ReceiverTest DrillReceiver;
     public const int TestRight = -2, Recentering = -3, TestLeft = -4;
-    public sealed record PreviewSetting(double Seconds, int Rig, string Status, SimulatorConfig.ResponseSettings? Baseline = null, double RightDriftSeconds = 0, double LeftDriftSeconds = 0);
+    public sealed record PreviewSetting(double Seconds, int Rig, string Status, SimulatorConfig.ResponseSettings? Baseline = null, double RightDriftSeconds = 0, double LeftDriftSeconds = 0, object? Engagement = null, double RequestedAt = 0, double RightRecovery = 0, double LeftRecovery = 0);
     public volatile PreviewSetting? Preview;
     public void ResetDrill()
     {
@@ -65,7 +81,12 @@ public class SimulatorConfig : SettingsObject
     public bool Enabled
     {
         get => _enabled;
-        set { if (!value) ResetDrill(); SetProperty(ref _enabled, value); }
+        set
+        {
+            if (value != _enabled) ClearLiveSession();
+            if (!value) ResetDrill();
+            SetProperty(ref _enabled, value);
+        }
     }
 
     // NOTE: the last simulator POSITION (Latitude/Longitude/Speed/SteerAngle)

@@ -519,11 +519,12 @@
           <label>Passive implement guidance</label><button class="cfg-tgl" data-key="tool.continuousDraftEnabled">Off</button>
           <label>Aggressiveness</label><div class="drill-gain" role="group" aria-label="Implement aggressiveness"><button aria-label="Decrease aggressiveness">−</button><output>100%</output><button aria-label="Increase aggressiveness">+</button></div>
           <label>Curve Compensation</label><button class="cfg-tgl" data-key="tool.curveCompensation">Off</button>
-          <label>Implement calibration</label><button id="preview-cal" class="cfg-act">Calibrate Implement</button>
+          <label>Implement Response Calibration</label><button id="preview-cal" class="cfg-act">Calibrate Implement</button>
         </div>
         <div id="drill-status" role="status">Not calibrated</div>
         <div class="cfg-note" id="drill-help"></div>
-        <div class="cfg-note">Calibration is simulator only. Hold the T wheel to adjust aggressiveness while driving.</div>
+        <button id="live-curves" class="cfg-act" hidden>Arm live curves</button>
+        <div class="cfg-note" id="response-mode"></div>
         <details id="passive-diagnostics"><summary>Guidance diagnostics</summary>
           <div class="cfg-grid">
             <span>Tractor error</span><output></output>
