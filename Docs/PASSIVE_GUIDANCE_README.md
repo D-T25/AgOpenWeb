@@ -134,6 +134,14 @@ Implement** on the Passive tab and review the steering confirmation.
 4. A speed change over 15%, a turn, a different pass, invalid RTK, disengagement or a
    timeout interrupts the test. An incomplete run leaves the last saved result intact.
 
+The tractor must reach 63.2% of the step within five seconds. On each side,
+the outward time limit is the measured tractor response plus the time to travel
+1.25 drawbar lengths at the starting speed, bounded between 10 and 13 seconds.
+Beyond 10 seconds the tractor must be at least 7.5 cm out and the implement at
+least 5 cm out, with at least 3 mm of progress in the last completed two-second
+check. GPS noise can affect that check. The return still has a 15-second limit,
+including settling. Very long or slow rigs may time out. Do not force a correction.
+
 The display lists right and left tractor and recovery times in seconds. The host saves
 them per equipment pair in `Calibrations/live-response.json`. Curve prediction uses
 the mean tractor time. Implement recovery is diagnostic. Repeat after steering or

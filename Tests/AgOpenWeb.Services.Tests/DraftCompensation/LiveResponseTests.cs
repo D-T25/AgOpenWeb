@@ -164,4 +164,59 @@ public class LiveResponseTests
         Assert.That(Fix(false),Is.Zero);
         if (cause=="loss") Assert.That(service.Active,Is.False);
     }
+
+    private static SimulatorConfig.PreviewSetting Start(double tow) =>
+        new(-1, 0, "", new("A", 3, 0, tow, 0, 0, false, 1, 1, 1, 1));
+
+    [TestCase(.7)]
+    [TestCase(1.3)]
+    [TestCase(2.0)]
+    public void LongDrawbarCompletesBothDirectionsAtLowSpeed(double tau)
+    {
+        var test = new LiveResponse();
+        var state = Start(12);
+        double tractor = 0, implement = 0;
+        for (int i = 0; i < 700 && state.Seconds < 0; i++)
+        {
+            state = test.Step(state, _line, 0, tractor, i * .15, 0, 1.5, 0, implement,
+                i * .1, out double target);
+            Assert.That(Math.Abs(target), Is.LessThanOrEqualTo(.1));
+            tractor += (target - tractor) * (1 - Math.Exp(-.1 / tau));
+            implement += (tractor - implement) * (1 - Math.Exp(-.15 / 12));
+        }
+        Assert.That(state.Seconds, Is.EqualTo(tau).Within(.11), state.Status);
+        Assert.That(state.LeftRecovery, Is.Positive);
+        Assert.That(state.RightRecovery, Is.Positive);
+    }
+
+    [TestCase(12, 1.5, true, 10)]
+    [TestCase(6, 1.5, false, 10)]
+    [TestCase(12, 3, false, 10)]
+    [TestCase(12, 1.5, false, 11)]
+    [TestCase(18, 1.5, false, 13)]
+    public void OutwardDeadlineRequiresProgressAndRemainsBounded(
+        double tow, double speed, bool stall, double deadline)
+    {
+        var test = new LiveResponse();
+        var state = Start(tow);
+        for (int i = 0; i <= 61; i++)
+        {
+            double t = i * .25 - 2;
+            double tractor = t < 1 ? 0 : .1;
+            double progress = Math.Max(0, t) * .005 - Math.Max(0, t - 10) * .001;
+            if (stall) progress = Math.Min(.05, progress * 2);
+            state = test.Step(state, _line, 0, tractor, 0, 0, speed, 0, progress,
+                i * .25, out double target);
+            if (t <= deadline)
+            {
+                Assert.That(state.Seconds, Is.Negative);
+                continue;
+            }
+            Assert.That(state.Seconds, Is.Zero);
+            Assert.That(target, Is.Zero);
+            Assert.That(state.Status, Does.Contain("outward response timed out"));
+            return;
+        }
+        Assert.Fail("Test did not stop");
+    }
 }

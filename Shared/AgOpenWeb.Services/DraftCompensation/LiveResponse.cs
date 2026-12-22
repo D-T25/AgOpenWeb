@@ -16,6 +16,8 @@ internal sealed class LiveResponse
     private TrackModel? _track;
     private double _pass, _last, _speed, _since, _stable, _origin, _tractor, _right, _return;
     private double _implementCentered;
+    private double _progressAt, _progressError, _outLimit;
+    private bool _advancing;
     private int _direction, _side;
     private const double Excursion = .10;
 
@@ -60,13 +62,30 @@ internal sealed class LiveResponse
         if (_phase == Phase.Out)
         {
             double elapsed = now-_since;
-            if ((x-_origin)*sign < -.04 || error*sign < -.05 || elapsed > 10)
+            if ((x-_origin)*sign < -.04 || error*sign < -.05)
                 return Stop("Stopped · unexpected outward response");
+            if (_tractor == 0 && elapsed > 5) return Stop("Tractor response timed out");
             if (_tractor == 0 && (x-_origin)*sign >= .632*(Excursion-_origin*sign))
             {
                 if (elapsed is < .1 or > 5) return Stop("Tractor response out of range");
                 _tractor = elapsed;
+                // At 65% of a step an ideal trailing axle has travelled about 1.05
+                // drawbar lengths. Allow extra distance for residual error after reversal.
+                double tow = state.Baseline?.Tow ?? 0;
+                if (double.IsFinite(tow))
+                    _outLimit = Math.Clamp(_tractor + 1.25 * tow / _speed, 10, 13);
             }
+            double progress = error * sign;
+            if (now - _progressAt >= 2)
+            {
+                _advancing = progress - _progressError >= .003;
+                _progressAt = now;
+                _progressError = progress;
+            }
+            // Never extend a stalled test or one where the tractor lost its position.
+            if (elapsed > _outLimit || (elapsed > 10 &&
+                (!_advancing || progress < .05 || x * sign < .075)))
+                return Stop("Implement outward response timed out");
             if (_tractor == 0 || error*sign < .065 || x*sign < .075)
             {
                 target = sign*Excursion;
@@ -105,6 +124,10 @@ internal sealed class LiveResponse
         _since = now;
         _origin = x;
         _tractor = 0;
+        _outLimit = 10;
+        _progressAt = now;
+        _progressError = error * _side * _direction;
+        _advancing = false;
         target = _side*_direction*Excursion;
         return state;
     }
