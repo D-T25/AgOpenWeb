@@ -187,7 +187,7 @@ public class PredictivePathTests
                 0,out var target,out preview),Is.True);
             Assert.That(Math.Abs(target),Is.LessThanOrEqualTo(cap));
             Assert.That(Math.Abs(target-last),Is.LessThanOrEqualTo(.020001));
-            Assert.That(Math.Abs(target-preview),Is.LessThanOrEqualTo(.500001));
+            if (i==79 && cap<=1) Assert.That(target,Is.EqualTo(-side*cap).Within(.00001));
             Assert.That(Math.Abs(preview),Is.LessThanOrEqualTo(Math.Min(1,cap)+1e-8));
             if (i==79) Assert.That(-side*preview,Is.GreaterThan(Math.Min(.6,cap*.99)));
             if (i==159) Assert.That(preview,Is.Zero.Within(1e-8));
@@ -213,9 +213,39 @@ public class PredictivePathTests
         Assert.That(Step(0,1),Is.EqualTo(.8));
         Assert.That(Step(1,1),Is.EqualTo(.78).Within(1e-8));
         for (int i=2;i<100;i++) Step(i,1);
-        Assert.That(Step(100,1),Is.EqualTo(-.5).Within(1e-8));
+        Assert.That(Step(100,1),Is.EqualTo(-1).Within(1e-8));
         c.Tool.DraftMaximumOffsetMeters = .1;
         Assert.That(Step(100,1),Is.EqualTo(-.1).Within(1e-8));
         Assert.That(Step(101,-1),Is.GreaterThan(-.1));
+    }
+
+    [TestCase(-1)]
+    [TestCase(1)]
+    public void FeedbackCanUseRemainingCurveAllowanceAndReverse(int side)
+    {
+        var c = Rig();
+        c.Tool.DraftMaximumOffsetMeters = .9;
+        var points = Arc(side);
+        var curve = TrackModel.FromCurve("curve", points, false);
+        var session = new SimulatorConfig.PathSession(new object(), false, null, 0, 0, 0, 0, false);
+        var controller = new PredictivePath();
+        double previous = 0;
+        for (int i = 0; i <= 300; i++)
+        {
+            double error = (i < 100 ? side : -side) * 1.2;
+            Assert.That(controller.TryStep(session, c, curve, 0, 0, points, 200, 0, 0, 0, 2,
+                error, DateTime.UnixEpoch.AddMilliseconds(i*100), 0, out double target, out double path), Is.True);
+            Assert.That(Math.Abs(target), Is.LessThanOrEqualTo(.9));
+            Assert.That(Math.Abs(target-previous), Is.LessThanOrEqualTo(.020001));
+            if (i == 99)
+            {
+                Assert.That(side*path, Is.LessThan(-.05));
+                Assert.That(side*(target-path), Is.LessThan(-.5));
+                Assert.That(side*target, Is.EqualTo(-.9).Within(1e-6));
+            }
+            if (i == 100) Assert.That(side*target, Is.GreaterThan(-.9));
+            if (i == 300) Assert.That(side*target, Is.EqualTo(.9).Within(1e-6));
+            previous = target;
+        }
     }
 }

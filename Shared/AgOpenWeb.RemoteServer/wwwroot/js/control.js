@@ -174,7 +174,7 @@ pathButton.onclick = () => {
   if (statusBar.simEnabled) return transport.send('sim.preview|' + (selected ? 'twol' : 'predict'));
   if (selected) return transport.send('passive.response|off');
   showConfirm('Arm predictive feedback on the tractor?',
-    `Experimental live steering replaces Twol for this T-wheel engagement. Path allowance up to ${Math.min(1, config.tool.draftMaximumOffsetMeters).toFixed(2)} m, feedback up to 0.50 m. Combined target limit ${config.tool.draftMaximumOffsetMeters.toFixed(2)} m. Target rate up to 0.20 m/s. Actual travel can exceed the target. Check clearance and be ready to disengage.`,
+    `Experimental live steering replaces Twol for this T-wheel engagement. Path allowance up to ${Math.min(1, config.tool.draftMaximumOffsetMeters).toFixed(2)} m. Feedback can use the full combined target limit of ${config.tool.draftMaximumOffsetMeters.toFixed(2)} m. Target rate up to 0.20 m/s. Actual travel can exceed the target. Check clearance and be ready to disengage.`,
     () => {
       if (iHoldControl && statusBar && !statusBar.simEnabled && !pathButton.disabled &&
           tick?.implementGpsErrorValid && config.tool.previewSeconds > 0)

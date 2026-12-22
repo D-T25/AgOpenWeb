@@ -178,19 +178,21 @@ needs field validation, especially with an offset hitch or on reversing curves.
 | Component | Limit in either direction |
 |---|---|
 | Calculated path including inside trim | Smaller of 1 m and the configured maximum |
-| New feedback correction | 50 cm, subject to remaining overall allowance |
+| Feedback correction | Available distance to the combined limit in the requested direction |
 | Combined target | Maximum tractor correction |
 | Combined target change during normal tracking | 20 cm/s, at most 2 cm per fix |
 
-The target limits describe commands, not actual tractor travel. A larger inherited
-Twol target ramps down when switching controllers. A smaller configured maximum
+The target limits describe commands, not actual tractor travel. A smaller configured maximum
 takes effect immediately. Disengagement or a fault can remove the target immediately.
 The separate Twol live curve option keeps its original 20 cm preview and 10 cm/s rate.
 
-Allow for residual error when draft exceeds the feedback allowance. In the simplified
-test model, a 60 cm sustained pull left about 10 cm of error on a straight pass even
-with a 1 m maximum. Increasing the overall maximum cannot remove that feedback limit.
-Check the actual implement position and disengage if tracking is unacceptable.
+On a straight pass, feedback can use the entire configured maximum. With a 1 m
+maximum and a 35 cm calculated target to the right, feedback can add up to 65 cm
+to the right. Leftward feedback first cancels that 35 cm, then can move the target
+up to 1 m left of the nominal tractor position. The implement pass remains fixed.
+The 1 m calculated path ceiling still applies even if the configured maximum is higher.
+If draft exceeds the available correction, tracking error can persist. Monitor the
+implement and disengage AutoSteer if tracking is unacceptable.
 
 The predictive selection lasts for one T-wheel engagement. Live loss of eligibility
 (including a turn, reverse, AutoSteer disengagement, speed below 0.7 m/s, invalid

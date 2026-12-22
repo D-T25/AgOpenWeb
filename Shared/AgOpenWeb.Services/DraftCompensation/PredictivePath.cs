@@ -12,10 +12,9 @@ namespace AgOpenWeb.Services.DraftCompensation;
 /// <summary>GPS worker only. All signed lateral distances use stored pass order.</summary>
 internal sealed class PredictivePath
 {
-    // The geometry term may use the tested path envelope. Residual draft
-    // correction has its own bound and shares the final target slew budget.
+    // Geometry has a separate envelope. Feedback and geometry share the
+    // operator's combined offset limit and target slew budget.
     internal const double PathLimit = 1.0;
-    internal const double FeedbackLimit = .50;
     internal const double TargetRate = .20;
     private double _target;
     private SimulatorConfig.PathSession? _session;
@@ -97,9 +96,9 @@ internal sealed class PredictivePath
         _filtered += (error-_filtered)*dt/(.35+dt);
         if (dt > 0) _velocity += ((_filtered-old)/dt-_velocity)*dt/(.7+dt);
         double previous = _target;
-        // Derive residual feedback from the last applied target. This also
-        // allows a larger inherited Twol target to decay at the shared rate.
-        double feedback = Clamp(previous-_preview,-FeedbackLimit,FeedbackLimit);
+        // Only carry forward the correction actually applied. This prevents
+        // accumulated demand while the combined target is at its limit.
+        double feedback = previous - _preview;
         double trim = CurvePreview.InsideTrim(feed,_filtered,_velocity);
         double step = TargetRate*Min(dt,.1);
         double allowance = Min(PathLimit,cap);
@@ -122,9 +121,9 @@ internal sealed class PredictivePath
         if (!double.IsFinite(future)) return false;
         double demand = CopySign(Max(0,Abs(future)-.006),future);
         double gain = .45*tool.PassiveAggressiveness/100;
-        double requested = Clamp(feedback-Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate),
-            -FeedbackLimit,FeedbackLimit);
-        double desired = Clamp(_preview+requested,-cap,cap);
+        // Opposing feedback can cancel the path before moving to the other side.
+        double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate);
+        double desired = Clamp(_preview + requested, -cap, cap);
         target = _target = Clamp(previous+Clamp(desired-previous,-step,step),-cap,cap);
         preview = _preview;
         return true;
