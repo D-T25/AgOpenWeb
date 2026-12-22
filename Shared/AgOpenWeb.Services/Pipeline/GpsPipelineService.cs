@@ -928,6 +928,13 @@ public sealed class GpsPipelineService : IGpsPipelineService
             YouTurnNotice = youTurnTickEffects is { TellOperator: true } ? youTurnTickEffects.StatusMessage : youTurnTickEffects?.OperatorNotice,
         };
 
+        if (_passive?.Recorder.Recording == true)
+        {
+            var age = DateTime.UtcNow - _autoSteerService.LastSteerDataUtc;
+            _passive.RecordCycle(result, _cycleCounter, simulatorEnabled, headingRad,
+                virtualOnly ? SimulatorSteerAngle : age.TotalSeconds is >= 0 and <= .5
+                    ? _autoSteerService.LastSteerData.ActualSteerAngle : null, nudgeOffset);
+        }
         CycleCompleted?.Invoke(result);
 
         if (perfGps)

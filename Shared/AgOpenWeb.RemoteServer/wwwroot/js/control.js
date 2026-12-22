@@ -154,6 +154,13 @@ if (rnRoot) {
   }
 }
 
+const recordBtn = document.getElementById('guidance-record');
+const recordStatus = document.getElementById('guidance-record-status');
+recordBtn.onclick = () => {
+  if (!iHoldControl || recordBtn.disabled) return;
+  transport.send('passive.record|' + (tick?.passiveData?.recording ? 'stop' : 'start'));
+};
+
 const calibrationBtn = document.getElementById('preview-cal');
 calibrationBtn.onclick = () => {
   if (!iHoldControl || calibrationBtn.disabled || !statusBar) return;
@@ -203,6 +210,12 @@ function passiveAvailable() {
 }
 function renderPassiveControls() {
   if (!passiveAvailable()) return;
+  const recording = tick?.passiveData?.recording;
+  const recordMessage = tick?.passiveData?.recordStatus || '';
+  recordBtn.disabled = !iHoldControl || !tick?.passiveData || (!recording && /^(Starting |Recording ·)/.test(recordMessage));
+  const recordLabel = recording ? 'Stop and save test' : 'Record Guidance Test';
+  if (recordBtn.textContent !== recordLabel) recordBtn.textContent = recordLabel;
+  if (recordStatus.textContent !== recordMessage) recordStatus.textContent = recordMessage;
   if (diagnosticPanel.open && tick?.passiveData && tick !== lastPassiveTick) {
     lastPassiveTick = tick;
     const d = tick.passiveData;

@@ -56,6 +56,8 @@ public class FeatureSwitchesTests
     [TestCase("config.set", "tool.implementGpsAntennaHeight:1")]
     [TestCase("config.set", "tool.draftMaximumOffsetMeters:1")]
     [TestCase("sim.preview", "start")]
+    [TestCase("passive.record", "start")]
+    [TestCase("passive.record", "stop")]
     [TestCase("passive.response", "measure")]
     [TestCase("sim.receiver", "1")]
     [TestCase("sim.drill", "25,0,80,2")]

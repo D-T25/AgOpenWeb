@@ -720,6 +720,11 @@ public static class WireCodec
         w.Write((float)(t.Passive.Roll ?? double.NaN));
         w.Write((float)t.Passive.ElapsedMs);
         w.Write((byte)t.ReceiverTest);
+        if (!string.IsNullOrEmpty(t.Passive.RecordingStatus))
+        {
+            w.Write(t.Passive.Recording);
+            WriteStr(w, t.Passive.RecordingStatus);
+        }
         return ms.ToArray();
     }
 

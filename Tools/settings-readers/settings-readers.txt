@@ -21,6 +21,7 @@ autosteer.acquireFactor
   app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -200,6 +201,7 @@ autosteer.isStanleyMode
   app      GuidanceStep.CalculateYouTurnGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.Run  (via GuidanceConfig.IsStanley)
   app      PassiveCalibrationStore.Save  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
@@ -391,6 +393,7 @@ autosteer.speedFactor
   app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -414,6 +417,7 @@ autosteer.stanleyAggressiveness
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -440,6 +444,7 @@ autosteer.stanleyOvershootReduction
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -477,6 +482,7 @@ autosteer.steerResponseHold
   app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -1053,6 +1059,7 @@ tool.allowPandaTilt
 
 tool.continuousDraftEnabled
   writes   SimulatorConfig.LiveArm, SimulatorConfig.LiveTest, SimulatorConfig.Predictive, ToolConfig.ContinuousDraftEnabled
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
   app      PassiveHost.ApplyChange
@@ -1078,6 +1085,7 @@ tool.coverageMargin
 
 tool.curveCompensation
   writes   SimulatorConfig.LiveArm, ToolConfig.CurveCompensation
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PassiveHost.LiveCommand
   app      PredictivePath.TryStep
@@ -1233,6 +1241,7 @@ tool.defaultSectionWidth
 
 tool.draftMaximumOffsetMeters
   writes   ToolConfig.DraftMaximumOffsetMeters
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> DraftMaximumOffsetMeters
@@ -1253,6 +1262,7 @@ tool.implementGpsAntennaForeAft
   writes   ToolConfig.ImplementGpsAntennaForeAft
   app      ContinuousDraftGuidance.CheckLiveSignal
   app      ImplementGpsSimulator.Sample
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaForeAft
@@ -1263,6 +1273,7 @@ tool.implementGpsAntennaForeAft
 tool.implementGpsAntennaHeight
   writes   ToolConfig.ImplementGpsAntennaHeight
   app      ContinuousDraftGuidance.CheckLiveSignal
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaHeight
@@ -1274,6 +1285,7 @@ tool.implementGpsAntennaRight
   writes   ToolConfig.ImplementGpsAntennaRight
   app      ContinuousDraftGuidance.CheckLiveSignal
   app      ImplementGpsSimulator.Sample
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaRight
@@ -1546,6 +1558,8 @@ tool.offset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1590,6 +1604,8 @@ tool.offsetSide
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1714,6 +1730,7 @@ tool.overlapSide
 
 tool.passiveAggressiveness
   writes   ToolConfig.PassiveAggressiveness
+  app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.Update
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> PassiveAggressiveness
@@ -1727,6 +1744,8 @@ tool.pivotSide
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1862,6 +1881,8 @@ tool.trailingHitchLength
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1895,6 +1916,8 @@ tool.trailingToolToPivotLength
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
@@ -2202,6 +2225,8 @@ vehicle.hitchLength
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
@@ -2312,6 +2337,7 @@ vehicle.wheelbase
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)

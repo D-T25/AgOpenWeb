@@ -23,6 +23,37 @@ on its normal target while its own requirements are met. Once the implement sign
 is healthy, check the drill position and tap the T wheel to re-engage. Signal
 recovery alone leaves Passive off.
 
+## Record a guidance test
+
+1. Park safely and verify the tractor and implement fixes. On the display holding control,
+   open **Tool Configuration → Passive → Record Guidance Test**. Check that the fix count
+   advances. Recording alone does not engage steering, activate Passive or start calibration.
+2. For the first check keep AutoSteer off. Verify that the recorded coordinates and speed
+   make sense before attempting a supervised drive. For a comparison, use separate runs
+   over the same path at similar speeds. Note the direction, soil conditions and where
+   the drill appeared to wander. Keep the operator free to take over.
+3. Park and tap **Stop and save test**. Wait for **Saved** and check the number of fixes.
+   **Partial** means storage fell behind. **No GPS samples** means the file has only headings.
+   Each recording ends automatically after one hour. A new recording creates a new file.
+4. Copy the CSV from **Documents/AgOpenWeb/GuidanceTests** on the host computer to USB.
+   With a custom data root use `AGOPENWEB_DATA/AgOpenWeb/GuidanceTests`.
+   The files include precise field locations. Share privately and delete when no longer needed.
+   The recorder does not upload files or provide live viewing.
+
+Each row corresponds to a completed tractor GPS cycle. Times are UTC host timestamps.
+The implement timestamp can repeat between receiver updates. Check fix quality and age.
+`implement_xte_m` is blank when the working-center error is unavailable, including when
+Passive is off. The implement coordinates are antenna readings. Model coordinates describe
+the calculated tool pose. The hitch angle estimates implement heading minus tractor heading.
+A course over ground may differ from true implement yaw, particularly at low speed.
+
+`tractor_xte_m` is the guidance error against the current steering target. Use
+`implement_xte_m` for tracking against the fixed pass. Steering command is the guidance
+setpoint. Check engagement before interpreting it. Actual angle is blank without a recent
+module report (500 ms), or comes from the virtual wheels in virtual-only simulation.
+Use `source` to separate SIM and LIVE. Check calibration_matches before using response times.
+The controller column identifies the selected mode. An armed mode can still output zero.
+
 ## Guidance diagnostics and simulator checks
 
 Open **Tool Configuration → Passive → Guidance diagnostics** to inspect the tractor and implement errors, Twol feedback, predictive correction, final tractor offset, GPS age, roll and processing time. The final offset includes any damping and limits. It changes the tractor target while the pass stays fixed.

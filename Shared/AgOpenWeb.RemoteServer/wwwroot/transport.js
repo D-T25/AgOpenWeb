@@ -187,6 +187,10 @@ window.RemoteTransport = {
             feedback: f32(), prediction: f32(), target: f32(), age: f32(),
             roll: f32(), ms: f32(), receiver: u8()
           } : null;
+          if (passiveData && dv.byteLength - o >= 5) {
+            passiveData.recording = !!u8();
+            passiveData.recordStatus = str();
+          }
           handlers.onTick && handlers.onTick({
             sceneVersion, pose, fix, sections, crossTrackError, guidanceActive, lineLabel,
             activeTrackName: atn.length ? atn : null, tool, op, roll, tools,

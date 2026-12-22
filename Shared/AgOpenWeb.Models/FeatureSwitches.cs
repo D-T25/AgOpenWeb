@@ -88,7 +88,7 @@ public static class FeatureSwitches
         if (cmd.StartsWith("webcard.", StringComparison.Ordinal)) return SwitchedFeature.WebCards;
         if (cmd.StartsWith("agshare.", StringComparison.Ordinal)) return SwitchedFeature.AgShare;
         if (cmd == "config.set" && arg.StartsWith("conn.agShare", StringComparison.Ordinal)) return SwitchedFeature.AgShare;
-        if (cmd is "passive.response" or "sim.preview" or "sim.drill" or "sim.receiver") return SwitchedFeature.PassiveGuidance;
+        if (cmd is "passive.record" or "passive.response" or "sim.preview" or "sim.drill" or "sim.receiver") return SwitchedFeature.PassiveGuidance;
         if (cmd == "config.set")
         {
             int colon = arg.IndexOf(':');

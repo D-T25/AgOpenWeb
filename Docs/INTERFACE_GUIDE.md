@@ -128,6 +128,9 @@ Tap it to arm or disarm implement correction. Hold it for about half a second to
 **Aggressiveness** without toggling correction. AutoSteer must be engaged for correction
 to run.
 
+**Record Guidance Test** on the Passive tab starts a local CSV containing exact locations.
+Park before using **Stop and save test**. See [recording and USB transfer](PASSIVE_GUIDANCE_README.md#record-a-guidance-test).
+
 The lower lightbar shows the implement working center relative to the selected pass.
 The globe marks the antenna and can remain visible with correction off. If implement
 GPS drops out, check the tractor path as the correction clears. Once the fix is healthy,

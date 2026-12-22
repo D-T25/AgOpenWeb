@@ -75,6 +75,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
     // A position can be displayed while stationary, without RTK or usable attitude.
     // Sample at broadcast time so the marker expires even if tractor fixes stop.
+    internal ImplementGpsFix? ObservedFix { get; private set; }
     internal ImplementGpsFix? LiveFix => _receiver.LatestFix;
     public bool HasFreshPosition => _receiver.LatestFix is { FixQuality: >= 1 and <= 5 } fix
         && (_utcNow() - fix.ReceivedUtc).TotalSeconds is >= -.2 and <= 1.25;
@@ -107,6 +108,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
         int aggressiveness = 100, bool holdFeedback = false)
     {
         ImplementGpsFix? fix = simulatedFix ?? _receiver.LatestFix;
+        ObservedFix = fix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
         bool isCurve = PassiveCurvePass.Supports(track) && nominalCurve is { Count: >= 3 };
         bool eligible = enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn

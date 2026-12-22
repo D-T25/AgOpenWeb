@@ -36,7 +36,7 @@ public sealed class PassiveGuidanceService : IDisposable
     private readonly LiveCurveLimit _curveLimit = new();
     private readonly object _snapshotGate = new();
     private PassiveDiagnostics _last;
-    public PassiveDiagnostics Diagnostics { get { lock (_snapshotGate) return _last; } }
+    public PassiveDiagnostics Diagnostics { get { lock (_snapshotGate) return _last with { RecordingStatus = Recorder.Status, Recording = Recorder.Recording }; } }
     internal IReadOnlyList<DataQuality.IDataSensor> DataSensors { get; }
     internal ContinuousDraftGuidance Feedback => _draftGuidance;
 
@@ -61,11 +61,35 @@ public sealed class PassiveGuidanceService : IDisposable
 
     internal void Stop()
     {
+        Recorder.Stop();
         _draftGuidance.Stop();
         lock (_snapshotGate) _last = default;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        Recorder.Completion.Wait(TimeSpan.FromSeconds(2));
+    }
+
+    public GuidanceRecorder Recorder { get; } = new();
+    private ImplementGpsFix? _recordFix;
+    private string _mode = "Off";
+
+    internal void RecordCycle(GpsCycleResult result, int cycle, bool sim, double headingRad,
+        double? actualSteer, double nudge)
+    {
+        var t = _config.Tool;
+        var s = _config.Simulator;
+        var calibration = sim ? s.ForProfile(_config) : s.LiveCalibration;
+        var phase = sim ? s.Preview : s.LiveTest;
+        Recorder.Offer(new GuidanceRecorder.Sample(_clock(), cycle, result, _recordFix, _last,
+            sim, Active, _mode, actualSteer, headingRad * 180 / Math.PI,
+            t.TrailingHitchLength, _config.Vehicle.HitchLength, t.TrailingToolToPivotLength,
+            t.Offset, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight, t.ImplementGpsAntennaHeight,
+            t.PassiveAggressiveness, t.DraftMaximumOffsetMeters, t.CurveCompensation,
+            calibration, calibration?.Matches(_config) == true, phase?.Seconds, nudge));
+    }
 
     internal double Update(GuidanceStep guidance, Position pos, Models.Track.Track? track,
         LocalPlane? headingPlane, int passNumber, double nudgeOffset, double driftedEasting,
@@ -240,6 +264,9 @@ public sealed class PassiveGuidanceService : IDisposable
         }
         if (!usedTrim) _draftGuidance.SimulatorTrim = default;
         var fix = simulatorEnabled ? simulatedFix : Feedback.LiveFix;
+        _recordFix = Feedback.HasValidImplementError ? Feedback.ObservedFix : fix;
+        _mode = !Active ? "Off" : testing || simulatorEnabled && preview is { Seconds: < 0 }
+            ? "Calibration" : selected ? "Predictive" : liveCurve ? "TwolCurve" : "Twol";
         var snapshot = new PassiveDiagnostics(feedback, prediction, draftOffset,
             fix == null || fix.FixQuality == 0 ? -1 : Math.Max(0, (_clock() - fix.ReceivedUtc).TotalMilliseconds),
             fix?.RollDegrees, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
@@ -249,4 +276,4 @@ public sealed class PassiveGuidanceService : IDisposable
 }
 
 public readonly record struct PassiveDiagnostics(double Feedback, double Prediction, double Target,
-    double AgeMs, double? Roll, double ElapsedMs);
+    double AgeMs, double? Roll, double ElapsedMs, string? RecordingStatus = null, bool Recording = false);
