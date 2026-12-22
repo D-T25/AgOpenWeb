@@ -17,12 +17,51 @@ internal sealed class LiveResponse
     private double _pass, _last, _speed, _since, _stable, _origin, _tractor, _right, _return;
     private double _implementCentered;
     private double _progressAt, _progressError, _outLimit;
-    private bool _advancing;
+    private double _window, _startX, _startTool, _minX, _maxX, _minTool, _maxTool;
+    private double _rightX, _rightTool;
+    private DateTime _lastSample;
+    private const double Tolerance = .010;
+
+    // Estimate travel direction from successive working-center fixes. Single receivers
+    // need not report implement yaw. Do not count reused fixes as new evidence.
+    private bool Settled(double x, double tool, double alignment, double now, DateTime sample)
+    {
+        bool matched = _side > 0 || (Math.Abs(x - _rightX) <= Tolerance &&
+            Math.Abs(tool - _rightTool) <= Tolerance);
+        if (!matched || Math.Abs(alignment) < .99996 || Math.Abs(x - Excursion) > Tolerance ||
+            Math.Abs(tool - Excursion) > Tolerance || Math.Abs(x - tool) > Tolerance)
+        {
+            _window = -1;
+            return false;
+        }
+        if (sample != default && sample <= _lastSample) return false;
+        _lastSample = sample;
+        _minX = Math.Min(_minX, x);
+        _maxX = Math.Max(_maxX, x);
+        _minTool = Math.Min(_minTool, tool);
+        _maxTool = Math.Max(_maxTool, tool);
+        if (_window < 0 || _maxX - _minX > .008 || _maxTool - _minTool > .008)
+        {
+            _window = now;
+            _minX = _maxX = _startX = x;
+            _minTool = _maxTool = _startTool = tool;
+            return false;
+        }
+        double dt = now - _window;
+        if (dt < 1) return false;
+        if (Math.Abs(x - _startX) > .005 * dt || Math.Abs(tool - _startTool) > .005 * dt)
+        {
+            _window = -1;
+            return false;
+        }
+        if (_side > 0) { _rightX = x; _rightTool = tool; }
+        return true;
+    }
     private int _direction, _side;
     private const double Excursion = .10;
 
     internal Preview Step(Preview state, TrackModel track, double pass, double east, double north,
-        double heading, double speed, double feedback, double error, double now, out double target, double physicalOffset = 0)
+        double heading, double speed, double feedback, double error, double now, out double target, double physicalOffset = 0, DateTime implementFix = default)
     {
         target = 0;
         if (ReferenceEquals(state, _session) && _pending != null) return _pending;
@@ -55,7 +94,7 @@ internal sealed class LiveResponse
             return state;
         }
         if (!ReferenceEquals(track, _track) || pass != _pass || direction != _direction ||
-            now-_last is <= 0 or > .5 || now-_since > 15 || Math.Abs(speed-_speed) > .15*_speed)
+            now-_last is <= 0 or > .5 || (_phase != Phase.Out && now-_since > (_phase == Phase.Return ? 17 : 15)) || Math.Abs(speed-_speed) > .15*_speed)
             return Stop("Stopped · pass, timing or speed changed");
         _last = now;
         int sign = _direction*_side;
@@ -69,24 +108,23 @@ internal sealed class LiveResponse
             {
                 if (elapsed is < .1 or > 5) return Stop("Tractor response out of range");
                 _tractor = elapsed;
-                // At 65% of a step an ideal trailing axle has travelled about 1.05
-                // drawbar lengths. Allow extra distance for residual error after reversal.
+                // A first-order trailer needs 2.3 drawbar lengths to reach 90%.
+                // Allow residual error after reversal and a short stability check.
                 double tow = state.Baseline?.Tow ?? 0;
                 if (double.IsFinite(tow))
-                    _outLimit = Math.Clamp(_tractor + 1.25 * tow / _speed, 10, 13);
+                    _outLimit = Math.Clamp(_tractor + 2.6 * tow / _speed + 2, 10, 30);
             }
             double progress = error * sign;
+            if (elapsed > _outLimit || (elapsed > 10 && (progress < .05 || x * sign < .075)))
+                return Stop("Implement outward response timed out");
             if (now - _progressAt >= 2)
             {
-                _advancing = progress - _progressError >= .003;
+                if (elapsed >= 10 && progress < Excursion - Tolerance && progress - _progressError < .002)
+                    return Stop("Implement outward response timed out");
                 _progressAt = now;
                 _progressError = progress;
             }
-            // Never extend a stalled test or one where the tractor lost its position.
-            if (elapsed > _outLimit || (elapsed > 10 &&
-                (!_advancing || progress < .05 || x * sign < .075)))
-                return Stop("Implement outward response timed out");
-            if (_tractor == 0 || error*sign < .065 || x*sign < .075)
+            if (_tractor == 0 || !Settled(x * sign, progress, alignment, now, implementFix))
             {
                 target = sign*Excursion;
                 return state;
@@ -111,6 +149,7 @@ internal sealed class LiveResponse
         if (_phase == Phase.Return)
         {
             double recovery = _implementCentered-_since;
+            if (recovery > 15) return Stop("Implement recovery timed out");
             if (recovery < .1) return Stop("Recovery too fast to measure");
             if (_side < 0)
                 return _pending = state with { Seconds = (_right+_tractor)/2,
@@ -127,7 +166,8 @@ internal sealed class LiveResponse
         _outLimit = 10;
         _progressAt = now;
         _progressError = error * _side * _direction;
-        _advancing = false;
+        _window = -1;
+        _lastSample = default;
         target = _side*_direction*Excursion;
         return state;
     }

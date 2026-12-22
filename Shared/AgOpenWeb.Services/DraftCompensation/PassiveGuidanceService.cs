@@ -163,7 +163,7 @@ public sealed class PassiveGuidanceService : IDisposable
                 ? _response.Step(liveTest, track!, Models.Track.PassGeometry.Offset(track, passNumber,
                     config.ActualToolWidth-config.Tool.Overlap, nudgeOffset), driftedEasting, driftedNorthing,
                     headingRad, pos.Speed, feedback, _draftGuidance.ImplementCrossTrackErrorMeters,
-                    _seconds(), out draftOffset, config.Tool.Offset)
+                    _seconds(), out draftOffset, config.Tool.Offset, Feedback.ProcessedUtc)
                 : liveTest with { Seconds = 0, Status = "Measurement stopped. Check RTK, straight pass and engagement." };
             if (!ReferenceEquals(next, liveTest))
             {

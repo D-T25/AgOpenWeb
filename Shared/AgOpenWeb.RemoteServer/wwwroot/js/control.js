@@ -168,7 +168,7 @@ calibrationBtn.onclick = () => {
   if (statusBar.simEnabled) return transport.send('sim.preview|' + (cancel ? 'off' : 'calibrate'));
   if (cancel) return transport.send('passive.response|off');
   showConfirm('Start Implement Response Calibration?',
-    'Experimental. The tractor will steer right and left with 10 cm targets. Actual travel can exceed these targets. Use a clear test area with the operator ready to disengage AutoSteer.',
+    'Experimental. The tractor will steer right and left with 10 cm targets. Actual travel can exceed these targets. Allow up to 30 seconds outward per side and 109 seconds of clear straight travel plus stopping room. Be ready to disengage AutoSteer.',
     () => {
       if (iHoldControl && statusBar && !statusBar.simEnabled && !calibrationBtn.disabled &&
           !(config.tool.previewSeconds < 0)) transport.send('passive.response|measure');

@@ -33,19 +33,49 @@ public class LiveResponseTests
         Assert.That(Step(8,0,0),Is.EqualTo(.1));
         Assert.That(Step(9,.04,.01),Is.EqualTo(.1));
         Assert.That(Step(10,.08,.04),Is.EqualTo(.1));
-        Assert.That(Step(11,.1,.08),Is.Zero);
-        for(int i=12;i<15;i++) Step(i,0,.05);
-        for(int i=15;i<23;i++) Assert.That(Step(i,0,0),Is.Zero);
-        Assert.That(Step(23,0,0),Is.EqualTo(-.1));
-        Step(24,-.03,0);
-        Step(25,-.05,-.02);
-        Assert.That(Step(26,-.09,-.07),Is.Zero);
-        Step(27,0,-.04);
-        for(int i=28;i<=36;i++) Assert.That(Step(i,0,0),Is.Zero);
+        Assert.That(Step(11,.1,.08),Is.EqualTo(.1));
+        for(int i=12;i<16;i++) Assert.That(Step(i,.10,.092),Is.EqualTo(.1));
+        Assert.That(Step(16,.10,.092),Is.Zero);
+        for(int i=17;i<20;i++) Step(i,0,.05);
+        for(int i=20;i<28;i++) Assert.That(Step(i,0,0),Is.Zero);
+        Assert.That(Step(28,0,0),Is.EqualTo(-.1));
+        Step(29,-.03,0);
+        Step(30,-.05,-.02);
+        Assert.That(Step(31,-.09,-.07),Is.EqualTo(-.1));
+        // Both within the target band but the implement differs by 16 mm from the right run.
+        for(int i=32;i<39;i++) Assert.That(Step(i,-.10,-.108),Is.EqualTo(-.1));
+        for(int i=39;i<43;i++) Assert.That(Step(i,-.10,-.094),Is.EqualTo(-.1));
+        Assert.That(Step(43,-.10,-.094),Is.Zero);
+        Step(44,0,-.04);
+        for(int i=45;i<=53;i++) Assert.That(Step(i,0,0),Is.Zero);
         Assert.That(state.Seconds,Is.EqualTo(.625));
         Assert.That(state.RightRecovery,Is.EqualTo(1));
         Assert.That(state.LeftRecovery,Is.EqualTo(.5));
         Assert.That(_line.Points[0].Easting,Is.Zero);
+    }
+
+    [TestCase("heading")]
+    [TestCase("tool motion")]
+    [TestCase("tractor motion")]
+    [TestCase("repeated fix")]
+    [TestCase("separation")]
+    public void ReachingTheBandAloneDoesNotTriggerReturn(string reason)
+    {
+        var test = new LiveResponse();
+        var state = Start(6);
+        for (int i = 0; i <= 20; i++)
+        {
+            bool outside = i > 8;
+            double swing = i % 2 == 0 ? .006 : -.006;
+            double tractor = reason == "tractor motion" ? .1 + swing : reason == "separation" ? .094 : .1;
+            double tool = reason == "tool motion" ? .1 + swing : reason == "separation" ? .106 : .1;
+            var fix = DateTime.UnixEpoch.AddSeconds(reason == "repeated fix" ? 0 : i * .25);
+            state = test.Step(state, _line, 0, outside ? tractor : 0, 0,
+                outside && reason == "heading" ? .02 : 0, 2, 0, outside ? tool : 0,
+                i * .25, out double target, implementFix: fix);
+            Assert.That(state.Seconds, Is.Negative);
+            if (i >= 8) Assert.That(target, Is.EqualTo(.1));
+        }
     }
 
     [TestCase(3,2,0,0)]
@@ -176,7 +206,7 @@ public class LiveResponseTests
         var test = new LiveResponse();
         var state = Start(12);
         double tractor = 0, implement = 0;
-        for (int i = 0; i < 700 && state.Seconds < 0; i++)
+        for (int i = 0; i < 1000 && state.Seconds < 0; i++)
         {
             state = test.Step(state, _line, 0, tractor, i * .15, 0, 1.5, 0, implement,
                 i * .1, out double target);
@@ -190,24 +220,24 @@ public class LiveResponseTests
     }
 
     [TestCase(12, 1.5, true, 10)]
-    [TestCase(6, 1.5, false, 10)]
-    [TestCase(12, 3, false, 10)]
-    [TestCase(12, 1.5, false, 11)]
-    [TestCase(18, 1.5, false, 13)]
+    [TestCase(6, 1.5, false, 13.4)]
+    [TestCase(12, 3, false, 13.4)]
+    [TestCase(12, 1.5, false, 23.8)]
+    [TestCase(18, 1.5, false, 30)]
     public void OutwardDeadlineRequiresProgressAndRemainsBounded(
         double tow, double speed, bool stall, double deadline)
     {
         var test = new LiveResponse();
         var state = Start(tow);
-        for (int i = 0; i <= 61; i++)
+        for (int i = 0; i <= 132; i++)
         {
             double t = i * .25 - 2;
             double tractor = t < 1 ? 0 : .1;
-            double progress = Math.Max(0, t) * .005 - Math.Max(0, t - 10) * .001;
+            double progress = Math.Max(0, t) * .005 - Math.Max(0, t - 10) * .0035;
             if (stall) progress = Math.Min(.05, progress * 2);
             state = test.Step(state, _line, 0, tractor, 0, 0, speed, 0, progress,
                 i * .25, out double target);
-            if (t <= deadline)
+            if (t <= deadline && !(stall && t == deadline))
             {
                 Assert.That(state.Seconds, Is.Negative);
                 continue;

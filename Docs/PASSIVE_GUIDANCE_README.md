@@ -158,8 +158,12 @@ Implement** on the Passive tab and review the steering confirmation.
 
 1. After two seconds centered, the tractor target moves 10 cm right of its normal
    position. The implement pass stays fixed. Feedback pauses during this maneuver.
-2. The test times the tractor to 63.2% of the requested movement. Once the tractor
-   reaches 7.5 cm and the implement reaches 6.5 cm, the tractor target returns to normal.
+2. The test times the tractor to 63.2% of the requested movement. Before commanding
+   a return, the tractor and implement must both be 9–11 cm out, within 1 cm of each
+   other. Each left displacement must match its right counterpart within 1 cm.
+   Tractor heading must be within about 0.51° of the pass. For at least one second,
+   each position must span at most 8 mm with net lateral speed at most 5 mm/s.
+   This checks implement travel from GPS positions and does not measure implement yaw.
 3. Recovery time ends when the implement returns within 2.5 cm and stays there.
    Both tractor and implement must settle for two seconds before the left test or completion.
 4. A speed change over 15%, a turn, a different pass, invalid RTK, disengagement or a
@@ -167,11 +171,13 @@ Implement** on the Passive tab and review the steering confirmation.
 
 The tractor must reach 63.2% of the step within five seconds. On each side,
 the outward time limit is the measured tractor response plus the time to travel
-1.25 drawbar lengths at the starting speed, bounded between 10 and 13 seconds.
-Beyond 10 seconds the tractor must be at least 7.5 cm out and the implement at
-least 5 cm out, with at least 3 mm of progress in the last completed two-second
-check. GPS noise can affect that check. The return still has a 15-second limit,
-including settling. Very long or slow rigs may time out. Do not force a correction.
+2.6 drawbar lengths at the starting speed plus two seconds, bounded to 10–30 seconds.
+After ten seconds the tractor must be at least 7.5 cm out and the implement at least
+5 cm out. From ten seconds onward, two-second progress checks require at least
+2 mm of movement toward the target while the implement is short of 9 cm.
+Recovery must occur within 15 seconds and settling must finish within 17 seconds.
+Plan clear straight travel for up to 109 seconds plus stopping room. Side draft or
+noisy GPS can prevent a match. Cancel if the rig cannot settle safely.
 
 The display lists right and left tractor and recovery times in seconds. The host saves
 them per equipment pair in `Calibrations/live-response.json`. Repeat after changing steering or geometry.
