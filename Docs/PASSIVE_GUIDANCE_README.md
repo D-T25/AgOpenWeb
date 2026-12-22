@@ -170,8 +170,27 @@ and implement recovery times. It has no four-second wait. It uses a 6 mm predict
 error deadband. On curves, the preview follows a tangent to the fixed pass and uses
 an equivalent drawbar length for hitch and working-point offsets. This approximation
 needs field validation, especially with an offset hitch or on reversing curves.
-Preview ramps at up to 10 cm/s within ±20 cm. The overall target remains bounded by
-**Maximum tractor correction**. This limit also includes feedback.
+
+**Predictive correction limits** apply in live and virtual predictive mode. Check
+**Maximum tractor correction** and clearance before arming. A previous setup with a
+1 m maximum now allows the calculated path alone to request that full metre.
+
+| Component | Limit in either direction |
+|---|---|
+| Calculated path including inside trim | Smaller of 1 m and the configured maximum |
+| New feedback correction | 50 cm, subject to remaining overall allowance |
+| Combined target | Maximum tractor correction |
+| Combined target change during normal tracking | 20 cm/s, at most 2 cm per fix |
+
+The target limits describe commands, not actual tractor travel. A larger inherited
+Twol target ramps down when switching controllers. A smaller configured maximum
+takes effect immediately. Disengagement or a fault can remove the target immediately.
+The separate Twol live curve option keeps its original 20 cm preview and 10 cm/s rate.
+
+Allow for residual error when draft exceeds the feedback allowance. In the simplified
+test model, a 60 cm sustained pull left about 10 cm of error on a straight pass even
+with a 1 m maximum. Increasing the overall maximum cannot remove that feedback limit.
+Check the actual implement position and disengage if tracking is unacceptable.
 
 The predictive selection lasts for one T-wheel engagement. Live loss of eligibility
 (including a turn, reverse, AutoSteer disengagement, speed below 0.7 m/s, invalid

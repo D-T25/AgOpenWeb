@@ -12,9 +12,15 @@ namespace AgOpenWeb.Services.DraftCompensation;
 /// <summary>GPS worker only. All signed lateral distances use stored pass order.</summary>
 internal sealed class PredictivePath
 {
+    // The geometry term may use the tested path envelope. Residual draft
+    // correction has its own bound and shares the final target slew budget.
+    internal const double PathLimit = 1.0;
+    internal const double FeedbackLimit = .50;
+    internal const double TargetRate = .20;
+    private double _target;
     private SimulatorConfig.PathSession? _session;
     private TrackModel? _track;
-    private double _stationOffset, _filtered, _velocity, _feedback, _preview;
+    private double _stationOffset, _filtered, _velocity, _preview;
     private DateTime _last;
     private int _direction, _pass;
 
@@ -35,11 +41,18 @@ internal sealed class PredictivePath
         double dt = start ? 0 : (fix - _last).TotalSeconds;
         if (!double.IsFinite(speed+heading+east+north+error+cap+tow+stationOffset+response+initialTarget)
             || speed < .7 || tow <= .5 || cap < .1 || dt < 0 || dt > .5) return false;
-        if (!start && dt == 0)
+        if (!start)
         {
-            preview = _preview;
-            target = Clamp(_feedback + preview, -cap, cap);
-            return true;
+            // Apply reduced limits even between implement fixes. Discard any
+            // stored correction that no longer fits before the next update.
+            _preview = Clamp(_preview, -cap, cap);
+            _target = Clamp(_target, -cap, cap);
+            if (dt == 0)
+            {
+                preview = _preview;
+                target = _target;
+                return true;
+            }
         }
 
         var path = track.IsABLine ? track.Points : curve;
@@ -68,6 +81,9 @@ internal sealed class PredictivePath
         if (!double.IsFinite(tractor+feed)) return false;
         if (start)
         {
+            // A pass change restarts prediction without jumping to a dormant
+            // Twol correction. Tightening the operator limit takes precedence.
+            _target = Clamp(ReferenceEquals(session, _session) ? _target : initialTarget, -cap, cap);
             _session = session;
             _track = track;
             _pass = pass;
@@ -75,16 +91,20 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
-            _feedback = Clamp(initialTarget,-cap,cap);
         }
         _last = fix;
         double old = _filtered;
         _filtered += (error-_filtered)*dt/(.35+dt);
         if (dt > 0) _velocity += ((_filtered-old)/dt-_velocity)*dt/(.7+dt);
-        double previous = _preview+_feedback;
+        double previous = _target;
+        // Derive residual feedback from the last applied target. This also
+        // allows a larger inherited Twol target to decay at the shared rate.
+        double feedback = Clamp(previous-_preview,-FeedbackLimit,FeedbackLimit);
         double trim = CurvePreview.InsideTrim(feed,_filtered,_velocity);
-        double step = .10*Min(dt,.1);
-        _preview += Clamp(Clamp(feed+trim,-.20,.20)-_preview,-step,step);
+        double step = TargetRate*Min(dt,.1);
+        double allowance = Min(PathLimit,cap);
+        _preview = Clamp(_preview,-allowance,allowance);
+        _preview += Clamp(Clamp(feed+trim,-allowance,allowance)-_preview,-step,step);
 
         // Predict the motion already commanded through the tractor and trailing axle.
         double lag = tow/speed;
@@ -102,9 +122,11 @@ internal sealed class PredictivePath
         if (!double.IsFinite(future)) return false;
         double demand = CopySign(Max(0,Abs(future)-.006),future);
         double gain = .45*tool.PassiveAggressiveness/100;
-        _feedback = Clamp(_feedback-dt*Clamp(gain*demand,-.20,.20),-cap-_preview,cap-_preview);
+        double requested = Clamp(feedback-Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate),
+            -FeedbackLimit,FeedbackLimit);
+        double desired = Clamp(_preview+requested,-cap,cap);
+        target = _target = Clamp(previous+Clamp(desired-previous,-step,step),-cap,cap);
         preview = _preview;
-        target = Clamp(_feedback+preview,-cap,cap);
         return true;
     }
 

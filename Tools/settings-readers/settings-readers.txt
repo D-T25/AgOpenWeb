@@ -1237,7 +1237,7 @@ tool.draftMaximumOffsetMeters
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> DraftMaximumOffsetMeters
   page     SceneProjector.ConfigFingerprint
-  js       draftMaximumOffsetMeters: used by no script; shown in index.html
+  js       draftMaximumOffsetMeters: control.js; shown in index.html
   save     ToolProfileJsonService
 
 tool.hitchType

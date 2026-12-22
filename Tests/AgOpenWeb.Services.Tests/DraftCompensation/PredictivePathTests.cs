@@ -161,4 +161,61 @@ public class PredictivePathTests
             Assert.That(service.Active,Is.False);
         }
     }
+
+    [TestCase(.1,1)]
+    [TestCase(.35,-1)]
+    [TestCase(1,1)]
+    [TestCase(2,-1)]
+    public void PathAndFeedbackShareOperatorLimitAndRate(double cap, int side)
+    {
+        var c = Rig();
+        c.Tool.TrailingHitchLength = 12;
+        c.Tool.TrailingToolToPivotLength = 0;
+        c.Vehicle.HitchLength = 0;
+        c.Tool.DraftMaximumOffsetMeters = cap;
+        var path = Arc(side);
+        var track = TrackModel.FromCurve("bend",path,false);
+        var session = new SimulatorConfig.PathSession(new object(),false,null,0,0,0,0,false);
+        var controller = new PredictivePath();
+        double last = 0, preview = 0;
+        for (int i=0;i<240;i++)
+        {
+            if (i==80) c.Tool.CurveCompensation = false;
+            if (i==160) c.Tool.CurveCompensation = true;
+            Assert.That(controller.TryStep(session,c,track,0,0,path,200,0,0,0,2,
+                (i<160 ? side : -side)*.8,DateTime.UnixEpoch.AddMilliseconds(100*i),
+                0,out var target,out preview),Is.True);
+            Assert.That(Math.Abs(target),Is.LessThanOrEqualTo(cap));
+            Assert.That(Math.Abs(target-last),Is.LessThanOrEqualTo(.020001));
+            Assert.That(Math.Abs(target-preview),Is.LessThanOrEqualTo(.500001));
+            Assert.That(Math.Abs(preview),Is.LessThanOrEqualTo(Math.Min(1,cap)+1e-8));
+            if (i==79) Assert.That(-side*preview,Is.GreaterThan(Math.Min(.6,cap*.99)));
+            if (i==159) Assert.That(preview,Is.Zero.Within(1e-8));
+            last = target;
+        }
+    }
+
+    [Test]
+    public void StraightFeedbackAndTighterLimitTakeEffectWithoutWindup()
+    {
+        var c = Rig();
+        c.Tool.DraftMaximumOffsetMeters = 1;
+        var line = TrackModel.FromABLine("AB",new Vec3(0,-100,0),new Vec3(0,100,0));
+        var session = new SimulatorConfig.PathSession(new object(),false,null,0,0,0,0,false);
+        var controller = new PredictivePath();
+        double Step(int i, double error)
+        {
+            Assert.That(controller.TryStep(session,c,line,0,0,null,-1,0,0,0,2,error,
+                DateTime.UnixEpoch.AddMilliseconds(i*100),.8,out double target,out var preview),Is.True);
+            Assert.That(preview, Is.Zero);
+            return target;
+        }
+        Assert.That(Step(0,1),Is.EqualTo(.8));
+        Assert.That(Step(1,1),Is.EqualTo(.78).Within(1e-8));
+        for (int i=2;i<100;i++) Step(i,1);
+        Assert.That(Step(100,1),Is.EqualTo(-.5).Within(1e-8));
+        c.Tool.DraftMaximumOffsetMeters = .1;
+        Assert.That(Step(100,1),Is.EqualTo(-.1).Within(1e-8));
+        Assert.That(Step(101,-1),Is.GreaterThan(-.1));
+    }
 }
