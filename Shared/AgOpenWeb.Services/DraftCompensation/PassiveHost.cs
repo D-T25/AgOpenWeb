@@ -34,7 +34,14 @@ public static class PassiveHost
                 }
                 break;
             case "sim.preview":
-                DrillCalibration.Request(config, arg);
+                if (arg == "predict" && sim.Preview is not { Seconds: < 0 })
+                    SelectPredictive(config, false);
+                else if (arg == "twol" || arg == "calibrate")
+                {
+                    sim.Predictive = null;
+                    if (arg == "calibrate") DrillCalibration.Request(config, arg);
+                }
+                else DrillCalibration.Request(config, arg);
                 break;
             case "sim.drill":
                 static bool Number(string text, out double value) =>
@@ -50,6 +57,23 @@ public static class PassiveHost
         }
     }
 
+    private static void SelectPredictive(ConfigurationStore config, bool live)
+    {
+        var tool = config.Tool;
+        var sim = config.Simulator;
+        var arm = tool.CapturePassiveArm();
+        if (arm == null || live == sim.Enabled || tool.TrailingHitchLength <= .5 ||
+            Models.Tool.RigGeometry.Mount(tool) != Models.Tool.ToolMount.Trailing) return;
+        var saved = live ? sim.LiveCalibration : sim.ForProfile(config);
+        if (live && (!sim.LiveReady(config) || saved == null || !ReferenceEquals(sim.LiveCalibration, saved))) return;
+        if (!live && saved?.Matches(config) != true) saved = null;
+        sim.LiveArm = null;
+        sim.LiveTest = null;
+        if (!live) sim.Preview = null;
+        sim.Predictive = new(arm, live, saved, Models.Tool.RigGeometry.Stamp(config.Vehicle, tool),
+            tool.ImplementGpsAntennaRight, tool.ImplementGpsAntennaForeAft, tool.ImplementGpsAntennaHeight, tool.AllowPandaTilt);
+    }
+
     public static void LiveCommand(ConfigurationStore config, string action)
     {
         var sim = config.Simulator;
@@ -58,9 +82,11 @@ public static class PassiveHost
         var arm = config.Tool.CapturePassiveArm();
         if (arm == null || Models.Tool.RigGeometry.Mount(config.Tool) != Models.Tool.ToolMount.Trailing
             || config.Tool.TrailingHitchLength <= .5) return;
+        if (action == "predict" && sim.LiveTest is not { Seconds: < 0 })
+            SelectPredictive(config, true);
         if (action == "measure" && sim.LiveTest is not { Seconds: < 0 })
         {
-            sim.LiveArm = null;
+            sim.ClearLiveSession();
             sim.LiveTest = new(-1, Models.Tool.RigGeometry.Stamp(config.Vehicle, config.Tool),
                 "Testing right and left · hold speed", SimulatorConfig.ResponseSettings.Capture(config),
                 Engagement: arm, RequestedAt: System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
@@ -69,6 +95,7 @@ public static class PassiveHost
             config.Tool.CurveCompensation && sim.LiveReady(config))
         {
             sim.LiveTest = null;
+            sim.Predictive = null;
             sim.LiveArm = arm;
         }
     }

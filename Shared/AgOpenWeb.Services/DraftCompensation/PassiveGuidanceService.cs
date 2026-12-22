@@ -30,6 +30,9 @@ public sealed class PassiveGuidanceService : IDisposable
     private readonly Func<double> _seconds;
     private SimulatorConfig.PreviewSetting? _stopped;
     private readonly LiveResponse _response = new();
+    private readonly PredictivePath _path = new();
+    private object? _failedPathArm;
+    private bool _pathRunning;
     private readonly LiveCurveLimit _curveLimit = new();
     private readonly object _snapshotGate = new();
     private PassiveDiagnostics _last;
@@ -84,14 +87,21 @@ public sealed class PassiveGuidanceService : IDisposable
         bool testing = !simulatorEnabled && liveTest is { Seconds: < 0 };
         var receiverMode = virtualOnly ? sim.DrillReceiver : SimulatorConfig.ReceiverTest.Normal;
         bool lost = receiverMode == SimulatorConfig.ReceiverTest.Lost;
-        Active = _draftGuidance.CheckLiveSignal(config.Tool, simulatorEnabled, arm) && !lost;
+        Active = _draftGuidance.CheckLiveSignal(config.Tool, simulatorEnabled, arm) && !lost
+            && !ReferenceEquals(_failedPathArm, arm);
         Change = new(Active ? null : arm, lost ? preview : null, null);
+        var session = sim.Predictive;
+        bool selected = session != null && ReferenceEquals(session.Arm, arm)
+            && (session.Live ? !simulatorEnabled && !sim.Enabled : simulatorEnabled && virtualOnly && sim.Enabled);
+        if (_pathRunning && !selected) _draftGuidance.Reset();
+        _pathRunning = selected;
+        double nominalOffset = 0;
         double draftOffset = 0;
         // Passive feedback needs both receivers RTK fixed, even if ordinary steering accepts float.
         if (Active && supportedPass && track != null && (simulatorEnabled ? hasToolPosition && (!config.Tool.IsToolTrailing || isToolReady) : tractorFixed))
         {
             var tool = config.Tool;
-            double nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
+            nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
                 config.ActualToolWidth - tool.Overlap, nudgeOffset);
             simulatedFix = simulatorEnabled
                 ? _simulator.Sample(_clock(), pos, toolPos, toolHeading, tool, receiverMode)
@@ -101,7 +111,7 @@ public sealed class PassiveGuidanceService : IDisposable
                 track!, headingPlane, nominalOffset, Active, autoSteerEngaged,
                 reverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
                 tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, tool.PassiveAggressiveness, testing);
+                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, tool.PassiveAggressiveness, testing || selected);
         }
         else
         {
@@ -140,7 +150,39 @@ public sealed class PassiveGuidanceService : IDisposable
             if (!ReferenceEquals(sim.LiveTest, liveTest) || !ReferenceEquals(arm, config.Tool.CapturePassiveArm()))
                 draftOffset = 0;
         }
-        if (liveCurve || (simulatorEnabled && virtualOnly && !lost && (Active || preview != null)))
+        if (selected && session != null)
+        {
+            var tool = config.Tool;
+            bool eligible = session.Live
+                ? liveValid && !testing && sim.LiveReady(config) && ReferenceEquals(session.Calibration, measured)
+                : Active && !lost && preview is not { Seconds: < 0 } && !isInYouTurn && !isYouTurnTriggered;
+            if (eligible && !ReferenceEquals(_failedPathArm, arm) && track != null &&
+                Feedback.HasValidImplementError && session.Rig == RigGeometry.Stamp(config.Vehicle, tool) &&
+                session.AntennaRight == tool.ImplementGpsAntennaRight && session.AntennaForward == tool.ImplementGpsAntennaForeAft &&
+                session.Height == tool.ImplementGpsAntennaHeight && session.Tilt == tool.AllowPandaTilt &&
+                _path.TryStep(session, config, track, passNumber, nominalOffset, nominalCurve,
+                    Feedback.ProjectedSegment, driftedEasting, driftedNorthing, headingRad, pos.Speed,
+                    Feedback.ImplementCrossTrackErrorMeters, Feedback.ProcessedUtc, feedback,
+                    out draftOffset, out prediction))
+            {
+                feedback = draftOffset - prediction;
+            }
+            else
+            {
+                _path.Reset();
+                draftOffset = prediction = feedback = 0;
+                if (session.Live)
+                {
+                    _failedPathArm = arm;
+                    Active = false;
+                    Change = new(arm, null, null);
+                }
+            }
+            if (!ReferenceEquals(session, sim.Predictive) || !ReferenceEquals(arm, tool.CapturePassiveArm()))
+                draftOffset = prediction = feedback = 0;
+        }
+        else _path.Reset();
+        if (!selected && (liveCurve || (simulatorEnabled && virtualOnly && !lost && (Active || preview != null))))
         {
             var tool = config.Tool;
             if (liveCurve) preview = null;

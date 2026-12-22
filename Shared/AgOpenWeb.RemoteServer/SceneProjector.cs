@@ -25,6 +25,13 @@ public sealed class SceneProjector : System.IDisposable
     private SimulatorConfig.PreviewSetting CalibrationStatus()
     {
         var sim = _config.Simulator;
+        if (sim.Predictive is { } selection && selection.Live != sim.Enabled &&
+            ReferenceEquals(selection.Arm, _config.Tool.CapturePassiveArm()))
+        {
+            string mode = selection.Live ? "Predictive live" : "Predictive SIM";
+            string path = _config.Tool.CurveCompensation ? "calculated path" : "feedback only";
+            return new(selection.Calibration?.Seconds ?? 0, 0, $"{mode} · {path}");
+        }
         if (!sim.Enabled)
         {
             var arm = _config.Tool.CapturePassiveArm();

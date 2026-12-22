@@ -17,6 +17,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private readonly ImplementGpsUdpReceiver _receiver;
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
+    internal DateTime ProcessedUtc => _lastFixProcessedUtc;
     internal SlopeTrim SimulatorTrim;
     private bool _contextReady, _usingPandaTilt, _usingSimulator;
     private TrackModel? _trackContext;
@@ -212,7 +213,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
-            // Keep measuring the implement without accumulating corrections against the test.
+            // Keep measuring the implement without accumulating Twol corrections during a test or predictive session.
             if (holdFeedback) return _controller.OffsetMeters;
             // Use Twol's manual controller with its default tuning: no preview, four-second
             // correction interval, unity gains and early correction enabled.

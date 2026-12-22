@@ -167,6 +167,20 @@ calibrationBtn.onclick = () => {
           !(config.tool.previewSeconds < 0)) transport.send('passive.response|measure');
     });
 };
+const pathButton = document.getElementById('predictive-path');
+pathButton.onclick = () => {
+  if (!statusBar || !iHoldControl || pathButton.disabled) return;
+  const selected = config.tool.previewStatus?.startsWith('Predictive ');
+  if (statusBar.simEnabled) return transport.send('sim.preview|' + (selected ? 'twol' : 'predict'));
+  if (selected) return transport.send('passive.response|off');
+  showConfirm('Arm predictive feedback on the tractor?',
+    'Experimental steering on straights and curves. This replaces Twol for this T-wheel engagement. Use a clear test area and be ready to disengage AutoSteer.',
+    () => {
+      if (iHoldControl && statusBar && !statusBar.simEnabled && !pathButton.disabled &&
+          tick?.implementGpsErrorValid && config.tool.previewSeconds > 0)
+        transport.send('passive.response|predict');
+    });
+};
 const liveCurves = document.getElementById('live-curves');
 liveCurves.onclick = () => {
   if (!iHoldControl || liveCurves.disabled || !statusBar || statusBar.simEnabled) return;
@@ -231,14 +245,23 @@ function renderPassiveControls() {
   }
   const help = document.getElementById('drill-help');
   const armed = !sim && message?.startsWith('Live curves armed');
-  liveCurves.hidden = sim || !statusBar;
+  const selected = !!message?.startsWith('Predictive ');
+  pathButton.hidden = !statusBar;
+  pathButton.disabled = !iHoldControl || (!selected && (running || !tick?.implementGpsErrorValid ||
+    t.type !== 3 || t.trailingHitchLength <= .5 || (!sim && !(t.previewSeconds > 0))));
+  pathButton.textContent = selected ? 'Return to Twol' : sim ? 'Try predictive feedback' : 'Arm predictive feedback';
+  liveCurves.hidden = selected || sim || !statusBar;
+  if (selected) calibrationBtn.disabled = true;
   liveCurves.disabled = !iHoldControl || (!armed && (running || !t.curveCompensation ||
     !(t.previewSeconds > 0) || !tick?.implementGpsErrorValid));
   liveCurves.textContent = armed ? 'Disarm live curves' : 'Arm live curves';
-  document.getElementById('response-mode').textContent = sim
+  document.getElementById('response-mode').textContent = selected
+    ? 'Curve Compensation adds the calculated tractor path. Return to Twol before recalibrating.'
+    : sim
     ? 'SIM only. Simulated measurements cannot enable live prediction.'
-    : 'Live calibration steers the tractor right and left. Turn on Curve Compensation and arm live curves separately after calibration.';
-  const note = running ? (sim ? 'Hold steady speed through both tests.' : 'Stay on one straight pass at steady speed. Do not force a steering change.')
+    : 'Live calibration steers right and left. Choose predictive feedback or keep Twol and arm live curves after calibration.';
+  const note = selected ? (sim ? 'SIM estimates implement lag from drawbar length and speed.' :
+    'Experimental live steering. Disengage AutoSteer for unexpected movement.') : running ? (sim ? 'Hold steady speed through both tests.' : 'Stay on one straight pass at steady speed. Do not force a steering change.')
     : reason || (sim ? 'Tests 25 cm of right drift, then left drift.' : 'Center on a clear test pass at 0.7–3 m/s. Hold steady speed.');
   if (help.textContent !== note) help.textContent = note;
 }

@@ -6,9 +6,9 @@ Passive guidance keeps the selected pass fixed. It moves the tractor's steering 
 sideways as needed to bring a trailing implement back onto the pass. The controller does
 not steer the implement directly.
 
-> **Experimental.** Field validation is pending. Live guidance uses Twol feedback on
+> **Experimental.** Field validation is pending. Live guidance defaults to Twol feedback on
 > straight AB passes and supported saved curves. Live response calibration steers the tractor.
-> Live curve prediction requires separate arming. Hillside trim remains simulation only.
+> [Predictive feedback](#predictive-feedback) requires separate arming. Hillside trim remains simulation only.
 
 ## Quick start
 
@@ -95,7 +95,7 @@ The adjustment scales tracking gain and the rate limits for correction and relea
 The maximum correction and antenna measurements are under **Antenna and correction limits**.
 
 **Curve Compensation** is off by default. In software simulation it adds geometry-based
-prediction to Twol on bends. Off leaves ordinary Twol feedback active on curves. The simulator starts with a 1.2 second estimate. Live prediction requires a measured result.
+prediction to Twol on bends. Off leaves the selected feedback controller active on curves. The simulator starts with a 1.2 second estimate. Live prediction requires a measured result.
 
 With Curve Compensation enabled the software simulator adds up to 5 cm of outward
 tractor correction for slowly changing inside error, limited to 25% of the geometric
@@ -143,12 +143,46 @@ check. GPS noise can affect that check. The return still has a 15-second limit,
 including settling. Very long or slow rigs may time out. Do not force a correction.
 
 The display lists right and left tractor and recovery times in seconds. The host saves
-them per equipment pair in `Calibrations/live-response.json`. Curve prediction uses
-the mean tractor time. Implement recovery is diagnostic. Repeat after steering or
-geometry changes. Enable **Curve Compensation** and confirm **Arm live curves**
-for the current T engagement. Prediction ramps by up to 10 cm/s and is limited to
-20 cm within the overall correction limit. After implement signal loss, re-engage
-Passive manually and arm live curves again. Simulator data cannot arm live prediction.
+them per equipment pair in `Calibrations/live-response.json`. Repeat after changing steering or geometry.
+
+### Predictive feedback
+
+This is an experimental live steering option for trailing implements. No simulator is
+required. Verify the physical steering override and both receiver positions before
+testing in a clear area. Keep the operator at the controls. The tractor may steer
+off the implement pass or steer back toward it immediately when correction clears.
+Disengage AutoSteer if motion is unexpected. A target limit does not guarantee clearance.
+
+1. With SIM off, select the correct equipment pair. Complete the two-sided live
+   calibration above. A simulated result cannot enable this mode.
+2. With AutoSteer and the T wheel engaged, open **Tool Configuration → Passive**.
+   Enable **Curve Compensation** for a calculated tractor path on saved curves.
+3. Select **Arm predictive feedback** and confirm. Check for **Predictive live ·
+   calculated path**. With Curve Compensation off the display says **feedback only**.
+   The aggressiveness buttons adjust feedback strength while driving.
+4. **Return to Twol** clears predictive feedback and curve arming. To try the older
+   Twol controller with curvature preview instead, select **Arm live curves**.
+   It uses mean tractor response only.
+
+Predictive feedback updates on fresh implement fixes. It estimates movement still
+in progress using tractor displacement, speed, drawbar length and the mean tractor
+and implement recovery times. It has no four-second wait. It uses a 6 mm predicted
+error deadband. On curves, the preview follows a tangent to the fixed pass and uses
+an equivalent drawbar length for hitch and working-point offsets. This approximation
+needs field validation, especially with an offset hitch or on reversing curves.
+Preview ramps at up to 10 cm/s within ±20 cm. The overall target remains bounded by
+**Maximum tractor correction**. This limit also includes feedback.
+
+The predictive selection lasts for one T-wheel engagement. Live loss of eligibility
+(including a turn, reverse, AutoSteer disengagement, speed below 0.7 m/s, invalid
+RTK, an implement fix older than 0.5 seconds or changed calibration geometry)
+clears the target and disarms Passive. Resolve the issue, re-engage the T wheel and
+confirm predictive feedback again. Normal tractor guidance may continue.
+
+**Try predictive feedback** in software SIM estimates implement lag from drawbar
+length and speed. It uses the matching simulator tractor calibration or a 1.2 s
+default. The selection clears on mode changes. It is unavailable when SIM drives
+a steering module.
 
 ### Calibration storage
 

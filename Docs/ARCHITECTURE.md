@@ -928,6 +928,12 @@ with signed AB targets while the receiver keeps measuring the working center.
 The host checks the session, profile and geometry before saving both results.
 `LiveCurveLimit` bounds the separately armed prediction before the combined offset cap.
 
+The host binds an optional predictive session to the engagement and mode.
+`PredictivePath` owns the GPS worker filter and target state. `ContinuousDraftGuidance`
+still projects the implement working center while Twol accumulation is held.
+The predictor consumes each processed fix once, uses the nominal pass read-only
+and returns a bounded scalar target. Invalid live sessions request host disarm.
+
 In simulation, `DrillMotionSource` owns the drift model for one session. The tool
 position writer samples the displacement once. Rendering and simulated GPS use that
 sample. Ending the session invalidates the sample. The GPS worker reads the selected

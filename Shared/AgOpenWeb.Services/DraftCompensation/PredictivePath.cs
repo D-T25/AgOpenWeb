@@ -1,0 +1,171 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+using AgOpenWeb.Models.Base;
+using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Tool;
+using TrackModel = AgOpenWeb.Models.Track.Track;
+using static System.Math;
+
+namespace AgOpenWeb.Services.DraftCompensation;
+
+/// <summary>GPS worker only. All signed lateral distances use stored pass order.</summary>
+internal sealed class PredictivePath
+{
+    private SimulatorConfig.PathSession? _session;
+    private TrackModel? _track;
+    private double _stationOffset, _filtered, _velocity, _feedback, _preview;
+    private DateTime _last;
+    private int _direction, _pass;
+
+    internal void Reset() => _session = null;
+
+    internal bool TryStep(SimulatorConfig.PathSession session, ConfigurationStore config,
+        TrackModel track, int pass, double stationOffset, IReadOnlyList<Vec3>? curve, int segment,
+        double east, double north, double heading, double speed, double error, DateTime fix,
+        double initialTarget, out double target, out double preview)
+    {
+        target = preview = 0;
+        var tool = config.Tool;
+        double cap = tool.DraftMaximumOffsetMeters;
+        double tow = tool.TrailingHitchLength;
+        double response = session.Calibration?.Seconds ?? 1.2;
+        bool start = !ReferenceEquals(session, _session) || !ReferenceEquals(_track, track)
+            || pass != _pass || stationOffset != _stationOffset;
+        double dt = start ? 0 : (fix - _last).TotalSeconds;
+        if (!double.IsFinite(speed+heading+east+north+error+cap+tow+stationOffset+response+initialTarget)
+            || speed < .7 || tow <= .5 || cap < .1 || dt < 0 || dt > .5) return false;
+        if (!start && dt == 0)
+        {
+            preview = _preview;
+            target = Clamp(_feedback + preview, -cap, cap);
+            return true;
+        }
+
+        var path = track.IsABLine ? track.Points : curve;
+        if (track.IsABLine) segment = 0;
+        if (path == null || segment < 0 || segment >= path.Count || path.Count < 2) return false;
+        Vec3 a = path[segment], b = track.IsABLine ? path[^1] : path[(segment+1)%path.Count];
+        double dx = b.Easting-a.Easting, dy = b.Northing-a.Northing;
+        double len = Sqrt(dx*dx+dy*dy);
+        double dot = (dx*Sin(heading)+dy*Cos(heading))/len;
+        if (!double.IsFinite(dot) || Abs(dot) < .5) return false;
+        int direction = Sign(dot);
+        if (!start && direction != _direction) return false;
+        double tractor = ((east-a.Easting)*dy-(north-a.Northing)*dx)/len
+            - (track.IsABLine ? stationOffset : 0) + direction*tool.Offset;
+        double feed = 0;
+        if (!track.IsABLine && tool.CurveCompensation)
+        {
+            double along = Clamp(((east-a.Easting)*dx+(north-a.Northing)*dy)/len,0,len);
+            double hitch = RigGeometry.AttachX(config.Vehicle,tool), behind = tool.TrailingToolToPivotLength;
+            // Equivalent tangent length matches the steady-radius hitch geometry.
+            // Nonzero hitch and working-point offsets are approximate in transitions.
+            double squared = tow*tow-hitch*hitch-behind*behind;
+            if (squared <= 0) return false;
+            feed = Tangent(path,track.IsClosed,segment,along,direction,speed*response,Sqrt(squared));
+        }
+        if (!double.IsFinite(tractor+feed)) return false;
+        if (start)
+        {
+            _session = session;
+            _track = track;
+            _pass = pass;
+            _stationOffset = stationOffset;
+            _direction = direction;
+            _velocity = _preview = 0;
+            _filtered = error;
+            _feedback = Clamp(initialTarget,-cap,cap);
+        }
+        _last = fix;
+        double old = _filtered;
+        _filtered += (error-_filtered)*dt/(.35+dt);
+        if (dt > 0) _velocity += ((_filtered-old)/dt-_velocity)*dt/(.7+dt);
+        double previous = _preview+_feedback;
+        double trim = CurvePreview.InsideTrim(feed,_filtered,_velocity);
+        double step = .10*Min(dt,.1);
+        _preview += Clamp(Clamp(feed+trim,-.20,.20)-_preview,-step,step);
+
+        // Predict the motion already commanded through the tractor and trailing axle.
+        double lag = tow/speed;
+        if (session.Live && session.Calibration is { } measured)
+        {
+            double recovery = (measured.LeftRecovery+measured.RightRecovery)/2;
+            lag = .65*lag+.35*Max(.5,recovery-response);
+        }
+        lag = Clamp(lag,.5,12);
+        double horizon = Clamp(response+.55*lag,1,6);
+        double ea = Exp(-horizon/response), eb = Exp(-horizon/lag);
+        double fraction = Abs(response-lag)<.0001 ? 1-(1+horizon/response)*ea
+            : 1-(lag*eb-response*ea)/(lag-response);
+        double future = _filtered+_velocity*lag*(1-eb)+(previous-tractor)*fraction;
+        if (!double.IsFinite(future)) return false;
+        double demand = CopySign(Max(0,Abs(future)-.006),future);
+        double gain = .45*tool.PassiveAggressiveness/100;
+        _feedback = Clamp(_feedback-dt*Clamp(gain*demand,-.20,.20),-cap-_preview,cap-_preview);
+        preview = _preview;
+        target = Clamp(_feedback+preview,-cap,cap);
+        return true;
+    }
+
+    // Intersect the hitch locus with the normal at the future tractor station.
+    internal static double Tangent(IReadOnlyList<Vec3> path, bool closed, int segment,
+        double along, int direction, double lead, double length)
+    {
+        int count = closed ? path.Count : path.Count-1;
+        bool Sample(double distance, out double e, out double n)
+        {
+            e = n = 0;
+            int i = segment;
+            double s = along+distance;
+            for (int j=0; j<=Min(count,512); j++)
+            {
+                if (s < 0)
+                {
+                    if (i==0 && !closed) return false;
+                    i = (i+count-1)%count;
+                }
+                var a = path[i];
+                var b = path[(i+1)%path.Count];
+                double x = b.Easting-a.Easting, y = b.Northing-a.Northing;
+                double span = Sqrt(x*x+y*y);
+                if (s < 0) s += span;
+                if (s < 0) continue;
+                if (span > 1e-6 && s <= span)
+                {
+                    e = a.Easting+x*s/span;
+                    n = a.Northing+y*s/span;
+                    return true;
+                }
+                s -= span;
+                if (++i == count && !closed) return false;
+                i %= count;
+            }
+            return false;
+        }
+        bool Unit(double s, out double x, out double y)
+        {
+            x = y = 0;
+            if (!Sample(s-.75,out double ae,out double an) ||
+                !Sample(s+.75,out double be,out double bn)) return false;
+            double len = Sqrt((be-ae)*(be-ae)+(bn-an)*(bn-an));
+            if (len < 1.4) return false;
+            x = (be-ae)/len;
+            y = (bn-an)/len;
+            return true;
+        }
+        double station = direction*lead;
+        if (!Sample(station,out double te,out double tn) || !Unit(station,out double tx,out double ty)) return 0;
+        double u = station-direction*length;
+        for (int i=0; i<7; i++)
+        {
+            if (!Sample(u,out double e,out double n) || !Unit(u,out double x,out double y)
+                || x*tx+y*ty < .5) return 0;
+            double de = e+direction*length*x-te, dn = n+direction*length*y-tn;
+            double residual = de*tx+dn*ty;
+            if (Abs(residual)<.0001) return de*ty-dn*tx;
+            u -= residual;
+        }
+        return 0;
+    }
+}

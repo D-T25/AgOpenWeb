@@ -41,9 +41,13 @@ public class SimulatorConfig : SettingsObject
     public volatile Calibration? LiveCalibration;
     public volatile PreviewSetting? LiveTest;
     public volatile object? LiveArm;
+    public sealed record PathSession(object Arm, bool Live, Calibration? Calibration, int Rig,
+        double AntennaRight, double AntennaForward, double Height, bool Tilt);
+    public volatile PathSession? Predictive;
 
     public void ClearLiveSession()
     {
+        Predictive = null;
         LiveTest = null;
         LiveArm = null;
     }
@@ -72,6 +76,7 @@ public class SimulatorConfig : SettingsObject
     public volatile PreviewSetting? Preview;
     public void ResetDrill()
     {
+        Predictive = null;
         DrillReceiver = ReceiverTest.Normal;
         Drill = null;
         Preview = null;
