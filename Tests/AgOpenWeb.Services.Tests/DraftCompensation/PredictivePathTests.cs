@@ -41,6 +41,31 @@ public class PredictivePathTests
         return c;
     }
 
+    [TestCase(true, .010, .40)]
+    [TestCase(false, .010, .40)]
+    [TestCase(true, -.100, 1.25)]
+    [TestCase(false, -.100, 1.25)]
+    public void StraightCorrectionScalesOnFreshFixOnly(bool live, double error, double scale)
+    {
+        var c = Rig();
+        c.Tool.PassiveAggressiveness = 100;
+        var path = new PredictivePath();
+        var line = TrackModel.FromABLine("AB", new Vec3(0,-100,0), new Vec3(0,100,0));
+        var calibration = new SimulatorConfig.Calibration(1, SimulatorConfig.ResponseSettings.Capture(c), 1, 1, 3, 3);
+        var session = new SimulatorConfig.PathSession(new object(), live, calibration, 0, 0, 0, 0, false);
+        double Fix(int ms, double sensed)
+        {
+            Assert.That(path.TryStep(session, c, line, 0, 0, null, 0, 0, 0, 0, 2,
+                sensed, DateTime.UnixEpoch.AddMilliseconds(ms), 0, out double target, out double preview), Is.True);
+            Assert.That(preview, Is.Zero);
+            return target;
+        }
+        Assert.That(Fix(0, error), Is.Zero);
+        double expected = -.1 * .45 * scale * (error - Math.CopySign(.006, error));
+        Assert.That(Fix(100, error), Is.EqualTo(expected).Within(1e-10));
+        Assert.That(Fix(100, -error), Is.EqualTo(expected).Within(1e-10));
+    }
+
     [Test]
     public void SimulatorCannotArmLiveAndRequiresVirtualSteering()
     {

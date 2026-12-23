@@ -208,6 +208,15 @@ error deadband. On curves, the preview follows a tangent to the fixed pass and u
 an equivalent drawbar length for hitch and working-point offsets. This approximation
 needs field validation, especially with an offset hitch or on reversing curves.
 
+In live and virtual predictive mode, straight-line corrections soften near the pass.
+The feedback multiplier rises from 40% at 15 mm predicted error to 125% at 60 mm,
+relative to the selected aggressiveness. Position and velocity filtering respond
+faster as the previous filtered error grows from 8 to 33 mm. On curves with Curve
+Compensation enabled, this adaptation fades out as either the calculated or applied
+preview reaches 25 mm in magnitude. It returns as both fall toward zero. With Curve
+Compensation off, curved tracks retain the original feedback. Repeated implement
+fixes do not trigger extra corrections. The T wheel alone still selects Twol.
+
 **Predictive correction limits** apply in live and virtual predictive mode. Check
 **Maximum tractor correction** and clearance before arming. A previous setup with a
 1 m maximum now allows the calculated path alone to request that full metre.

@@ -92,9 +92,17 @@ internal sealed class PredictivePath
             _filtered = error;
         }
         _last = fix;
+        // A fading geometric offset signals the straight beyond a bend. Keep the
+        // calibrated curve filters while either the requested or applied preview
+        // is substantial, including during a reversal of curvature.
+        double adaptive = track.IsABLine ? 1 : !tool.CurveCompensation ? 0 :
+            Clamp(1 - Max(Abs(feed), Abs(_preview)) / .025, 0, 1);
         double old = _filtered;
-        _filtered += (error-_filtered)*dt/(.35+dt);
-        if (dt > 0) _velocity += ((_filtered-old)/dt-_velocity)*dt/(.7+dt);
+        // Only shorten the filters after measured error has built up. A single
+        // noisy fix cannot select the fast filters for its own update.
+        double urgency = adaptive * Clamp((Abs(old) - .008) / .025, 0, 1);
+        _filtered += (error-_filtered)*dt/(.35 - .17 * urgency + dt);
+        if (dt > 0) _velocity += ((_filtered-old)/dt-_velocity)*dt/(.7 - .25 * urgency + dt);
         double previous = _target;
         // Only carry forward the correction actually applied. This prevents
         // accumulated demand while the combined target is at its limit.
@@ -121,6 +129,10 @@ internal sealed class PredictivePath
         if (!double.IsFinite(future)) return false;
         double demand = CopySign(Max(0,Abs(future)-.006),future);
         double gain = .45*tool.PassiveAggressiveness/100;
+        // Ease off as the predicted error closes, including the motion already
+        // commanded. Leave the operator's offset and slew limits unchanged.
+        double scale = .40 + .85 * Clamp((Abs(future) - .015) / .045, 0, 1);
+        gain *= 1 + adaptive * (scale - 1);
         // Opposing feedback can cancel the path before moving to the other side.
         double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate);
         double desired = Clamp(_preview + requested, -cap, cap);
