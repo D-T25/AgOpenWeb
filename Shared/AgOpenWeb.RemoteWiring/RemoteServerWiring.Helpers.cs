@@ -190,7 +190,6 @@ public static partial class RemoteServerWiring
                 return;
             case "tool.curveCompensation":
                 tool.CurveCompensation = B();
-                if (!tool.CurveCompensation) store.Simulator.LiveArm = null;
                 return;
             case "tool.passiveAggressiveness": if (I(out var gain)) tool.PassiveAggressiveness = gain; return;
             case "tool.allowPandaTilt": tool.AllowPandaTilt = B(); return;

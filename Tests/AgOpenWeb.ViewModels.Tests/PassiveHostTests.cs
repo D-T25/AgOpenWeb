@@ -112,11 +112,11 @@ public class PassiveHostTests
         Apply(new(null, current, done));
         Assert.That(sim.LiveReady(_config), Is.True);
         Assert.That(sim.SavedCalibration, Is.Null);
-        Assert.That(sim.LiveArm, Is.Null);
-        PassiveHost.LiveCommand(_config, "enable");
-        Assert.That(sim.LiveArm, Is.Not.Null);
+        Assert.That(sim.Predictive, Is.Null);
+        PassiveHost.LiveCommand(_config, "predict");
+        Assert.That(sim.Predictive, Is.Not.Null);
         Apply(new(_config.Tool.CapturePassiveArm(), null, null));
-        Assert.That(sim.LiveArm, Is.Null);
+        Assert.That(sim.Predictive, Is.Null);
         Assert.That(_config.Tool.ContinuousDraftEnabled, Is.False);
         Assert.That(sim.LiveReady(_config), Is.True);
     }

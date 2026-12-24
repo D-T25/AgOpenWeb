@@ -91,6 +91,8 @@ internal static class PassiveCourse
         tool.IsToolTrailing = tool.CurveCompensation = true;
         tool.ContinuousDraftEnabled = enabled;
         tool.TrailingHitchLength = tow;
+        config.Simulator.Enabled = true;
+        if (enabled) PassiveHost.ApplyDrillCommand(config, true, false, "sim.preview", "predict");
         var guidance = new GuidanceStep(config, null!, null!, null!, null!);
         var plane = new LocalPlane(new Wgs84(48,-97), new SharedFieldProperties());
         var now = DateTime.UnixEpoch;

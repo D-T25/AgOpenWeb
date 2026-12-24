@@ -82,7 +82,7 @@ Keep tractor GPS on its usual port. Send implement GPS to UDP **9990** and check
 `$PAOGI` needs the attitude validity flag. Routing packets to the right port alone
 does not establish a usable heading.
 
-Live correction defaults to Twol. [Predictive feedback](Docs/PASSIVE_GUIDANCE_README.md#predictive-feedback) is opt-in. Experimental [live calibration](Docs/PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) and curve prediction require operator action. Field validation is pending. See the
+The T wheel enables monitoring. [Predictive feedback](Docs/PASSIVE_GUIDANCE_README.md#predictive-feedback) is opt-in. Experimental [live calibration](Docs/PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) and curve prediction require operator action. Field validation is pending. See the
 [GPS cycle](Docs/ARCHITECTURE.md#passive-implement-guidance) and
 [test coverage](Docs/TESTING.md#passive-guidance-checks).
 

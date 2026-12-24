@@ -140,7 +140,7 @@ Use **Vehicle & Tool → Tool Configuration → Passive** for
 [antenna measurements and limits](PASSIVE_GUIDANCE_README.md#settings).
 With SIM off, **Calibrate Implement** requests confirmation before steering the real tractor.
 Review [live calibration](PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) first.
-**Arm predictive feedback** selects continuous correction for this T engagement. Enable **Curve Compensation** for the calculated tractor path. **Return to Twol** restores the default controller. The separate Twol option **Arm live curves** requires a matching live calibration and **Curve Compensation** enabled.
+**Arm predictive feedback** selects continuous correction for this T engagement. Enable **Curve Compensation** for the calculated tractor path. **Disarm predictive feedback** returns to monitoring. Tractor AutoSteer may remain engaged.
 
 ### On-map overlay buttons
 

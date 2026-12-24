@@ -930,7 +930,7 @@ The host checks the session, profile and geometry before saving both results.
 
 The host binds an optional predictive session to the engagement and mode.
 `PredictivePath` owns the GPS worker filter and target state. `ContinuousDraftGuidance`
-still projects the implement working center while Twol accumulation is held.
+projects the implement working center without issuing corrections.
 The predictor consumes each processed fix once, uses the nominal pass read-only
 and returns a bounded scalar target. Invalid live sessions request host disarm.
 

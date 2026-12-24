@@ -98,7 +98,6 @@ public class CurvePreviewTests
         }
         double Run(bool preview)
         {
-            var twol = new TwolPassiveController();
             double shift=0, e=0, n=0, sum=0;
             int count=0;
             for(int i=40;i<470;i++)
@@ -109,9 +108,8 @@ public class CurvePreviewTests
                 e=te+tow*dx/length;
                 n=tn+tow*dy/length;
                 Assert.That(PassiveCurvePass.TryError(path,false,te,tn,e,n,tow,out double error),Is.True);
-                double feedback=twol.Update(DateTime.UnixEpoch.AddSeconds(i*dt),error,0,4,100,100,100,100,1,true);
                 double feed=preview ? CurvePreview.Offset(path,false,te,tn,p.Heading,speed,4,delay,tow,0,0) : 0;
-                shift+=(Math.Clamp(feedback+feed,-1,1)-shift)*(1-Math.Exp(-dt/delay));
+                shift+=(Math.Clamp(feed,-1,1)-shift)*(1-Math.Exp(-dt/delay));
                 if(i is >= 180 and < 230 or >= 330 and < 380) {sum+=error*error;count++;}
             }
             return Math.Sqrt(sum/count);

@@ -106,8 +106,9 @@ public sealed class PassiveTiltTests
         var plane = new LocalPlane(new Wgs84(48.1173, 11.516666666666667), new SharedFieldProperties());
         var track = TrackModel.FromABLine("A-B", new Vec3(0, -100, 0), new Vec3(0, 100, 0));
         bool allowPandaTilt = false;
-        double Update() => guidance.Update(2, 0, 10, track, plane, 0, true, true,
-            false, false, 0, 0, 1, 2, allowPandaTilt: allowPandaTilt);
+        var predictor = new PredictiveReplay();
+        double Update() => predictor.Step(guidance, track, guidance.Update(2, 0, 10, track, plane, 0, true, true,
+            false, false, 0, 0, 1, 2, allowPandaTilt: allowPandaTilt));
         void Feed(string rollText)
         {
             var body = FormattableString.Invariant($"PAOGI,123456.00,4807.038,N,01131.000,E,4,12,0.9,100,0,5.5,{heading},{rollText},0,0,W1,D1");

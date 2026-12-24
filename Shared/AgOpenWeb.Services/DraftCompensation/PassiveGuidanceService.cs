@@ -33,7 +33,6 @@ public sealed class PassiveGuidanceService : IDisposable
     private readonly PredictivePath _path = new();
     private object? _failedPathArm;
     private bool _pathRunning;
-    private readonly LiveCurveLimit _curveLimit = new();
     private readonly object _snapshotGate = new();
     private PassiveDiagnostics _last;
     public PassiveDiagnostics Diagnostics { get { lock (_snapshotGate) return _last with { RecordingStatus = Recorder.Status, Recording = Recorder.Recording }; } }
@@ -101,7 +100,6 @@ public sealed class PassiveGuidanceService : IDisposable
         var config = _config;
         var started = Stopwatch.GetTimestamp();
         double prediction = 0;
-        bool usedTrim = false;
         ImplementGpsFix? simulatedFix = null;
         IReadOnlyList<Vec3>? nominalCurve = null;
         var arm = config.Tool.CapturePassiveArm();
@@ -135,7 +133,7 @@ public sealed class PassiveGuidanceService : IDisposable
                 track!, headingPlane, nominalOffset, Active, autoSteerEngaged,
                 reverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
                 tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, tool.PassiveAggressiveness, testing || selected);
+                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix);
         }
         else
         {
@@ -150,9 +148,6 @@ public sealed class PassiveGuidanceService : IDisposable
             && config.Tool.TrailingHitchLength > .5 && double.IsFinite(pos.Speed+headingRad+feedback)
             && _draftGuidance.LiveFix is { } liveFix && (_clock()-liveFix.ReceivedUtc).TotalSeconds is >= 0 and <= .5;
         var measured = sim.LiveCalibration;
-        bool liveCurve = liveValid && arm != null && track is { IsABLine: false } && measured != null && liveTest == null && ReferenceEquals(sim.LiveArm, arm)
-            && config.Tool.CurveCompensation && sim.LiveReady(config) && ReferenceEquals(measured, sim.LiveCalibration) && nominalCurve != null;
-        if (!liveCurve) _curveLimit.Reset();
         if (testing && liveTest != null)
         {
             bool measuring = !ReferenceEquals(_stopped, liveTest) && liveValid && arm != null && config.Tool.DraftMaximumOffsetMeters >= .1 && track!.IsABLine && ReferenceEquals(liveTest.Engagement, arm)
@@ -206,67 +201,41 @@ public sealed class PassiveGuidanceService : IDisposable
                 draftOffset = prediction = feedback = 0;
         }
         else _path.Reset();
-        if (!selected && (liveCurve || (simulatorEnabled && virtualOnly && !lost && (Active || preview != null))))
+        // Calibration is the only simulator movement outside a predictive session.
+        if (!selected && simulatorEnabled && virtualOnly && !lost && preview is { Seconds: < 0 })
         {
             var tool = config.Tool;
-            if (liveCurve) preview = null;
-            bool sameRig = RigGeometry.Mount(tool) == ToolMount.Trailing && tool.TrailingHitchLength > .5
-                && (preview == null || preview.Rig == RigGeometry.Stamp(config.Vehicle, tool));
-            bool valid = sameRig && _draftGuidance.HasValidImplementError && !isInYouTurn && !isYouTurnTriggered;
-            if (preview is { Seconds: < 0 })
+            bool valid = Active && track is { IsABLine: true } && Feedback.HasValidImplementError
+                && !isInYouTurn && !isYouTurnTriggered && tool.DraftMaximumOffsetMeters >= .1
+                && RigGeometry.Mount(tool) == ToolMount.Trailing && tool.TrailingHitchLength > .5
+                && preview.Rig == RigGeometry.Stamp(config.Vehicle, tool)
+                && preview.Baseline == SimulatorConfig.ResponseSettings.Capture(config);
+            if (valid)
             {
-                var next = _calibration.Step(sim, preview, valid && track!.IsABLine && preview.Baseline == SimulatorConfig.ResponseSettings.Capture(config), _draftGuidance.ImplementCrossTrackErrorMeters,
-                    draftOffset, driftedEasting, driftedNorthing, headingRad, pos.Speed);
-                if (!ReferenceEquals(preview, next))
+                // Test a fixed 5 cm step opposite the injected drift, in pass coordinates.
+                double direction = GuidanceStep.IsHeadingSameWayOn(track!, driftedEasting, driftedNorthing, headingRad) ? 1 : -1;
+                draftOffset = direction * (preview.Seconds switch
                 {
-                    Change = new(Change.Disarm, preview, next);
-                    _draftGuidance.Reset();
-                    draftOffset = 0;
-                }
+                    SimulatorConfig.TestRight => -.05,
+                    SimulatorConfig.TestLeft => .05,
+                    _ => 0
+                });
             }
-            else if (!sameRig)
-                Change = new(Change.Disarm, preview, null);
-            else if (valid && track!.IsABLine)
+            var next = _calibration.Step(sim, preview, valid, Feedback.ImplementCrossTrackErrorMeters,
+                draftOffset, driftedEasting, driftedNorthing, headingRad, pos.Speed);
+            if (!ReferenceEquals(preview, next))
             {
-                double cap = tool.DraftMaximumOffsetMeters;
-                double error = _draftGuidance.FilteredError, rate = _draftGuidance.ErrorRate;
-                draftOffset = Math.Clamp(draftOffset + CurvePreview.StraightDamping(error, rate), -cap, cap);
-                // Avoid extrapolating stale fixes or amplifying deliberately injected receiver noise.
-                if (receiverMode == SimulatorConfig.ReceiverTest.Normal)
-                {
-                    usedTrim = true;
-                    double drawbar = Math.Atan2(hitch.Easting - toolPos.Easting, hitch.Northing - toolPos.Northing);
-                    prediction = _draftGuidance.SimulatorTrim.Step(simulatedFix!.ReceivedUtc, toolPos, drawbar,
-                        track.Points[0], track.Points[^1],
-                        tool.PassiveAggressiveness, tool.TrailingHitchLength, pos.Speed, feedback, error, rate, headingRad);
-                    draftOffset = Math.Clamp(draftOffset + prediction, -cap, cap);
-                }
+                Change = new(Change.Disarm, preview, next);
+                _draftGuidance.Reset();
+                draftOffset = 0;
             }
-            else if (valid && tool.CurveCompensation && !track!.IsABLine)
-            {
-                var path = nominalCurve;
-                if (path != null)
-                {
-                    double feed = CurvePreview.Offset(path, track.IsClosed, driftedEasting, driftedNorthing,
-                        headingRad, pos.Speed, guidance.GoalLookAhead(pos.Speed * 3.6),
-                        liveCurve ? measured!.Seconds :
-                        sim.ForProfile(config) is { } saved && saved.Matches(config) ? saved.Seconds : 1.2,
-                        tool.TrailingHitchLength, RigGeometry.AttachX(config.Vehicle, tool), tool.TrailingToolToPivotLength,
-                        Feedback.ProjectedSegment);
-                    double cap = tool.DraftMaximumOffsetMeters;
-                    double trim = CurvePreview.InsideTrim(feed, _draftGuidance.FilteredError, _draftGuidance.ErrorRate);
-                    prediction = liveCurve
-                        ? _curveLimit.Apply(arm!, track, passNumber, feed + trim, _seconds())
-                        : feed + trim;
-                    draftOffset = Math.Clamp(draftOffset + prediction, -cap, cap);
-                }
-            }
+            if (!ReferenceEquals(preview, sim.Preview) || !ReferenceEquals(arm, tool.CapturePassiveArm()))
+                draftOffset = 0;
         }
-        if (!usedTrim) _draftGuidance.SimulatorTrim = default;
         var fix = simulatorEnabled ? simulatedFix : Feedback.LiveFix;
         _recordFix = Feedback.HasValidImplementError ? Feedback.ObservedFix : fix;
         _mode = !Active ? "Off" : testing || simulatorEnabled && preview is { Seconds: < 0 }
-            ? "Calibration" : selected ? "Predictive" : liveCurve ? "TwolCurve" : "Twol";
+            ? "Calibration" : selected ? "Predictive" : "Monitoring";
         var snapshot = new PassiveDiagnostics(feedback, prediction, draftOffset,
             fix == null || fix.FixQuality == 0 ? -1 : Math.Max(0, (_clock() - fix.ReceivedUtc).TotalMilliseconds),
             fix?.RollDegrees, Stopwatch.GetElapsedTime(started).TotalMilliseconds);

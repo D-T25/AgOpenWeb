@@ -36,10 +36,10 @@ public static class PassiveHost
             case "sim.preview":
                 if (arg == "predict" && sim.Preview is not { Seconds: < 0 })
                     SelectPredictive(config, false);
-                else if (arg == "twol" || arg == "calibrate")
+                else if (arg == "off" || arg == "calibrate")
                 {
                     sim.Predictive = null;
-                    if (arg == "calibrate") DrillCalibration.Request(config, arg);
+                    DrillCalibration.Request(config, arg);
                 }
                 else DrillCalibration.Request(config, arg);
                 break;
@@ -67,7 +67,6 @@ public static class PassiveHost
         var saved = live ? sim.LiveCalibration : sim.ForProfile(config);
         if (live && (!sim.LiveReady(config) || saved == null || !ReferenceEquals(sim.LiveCalibration, saved))) return;
         if (!live && saved?.Matches(config) != true) saved = null;
-        sim.LiveArm = null;
         sim.LiveTest = null;
         if (!live) sim.Preview = null;
         sim.Predictive = new(arm, live, saved, Models.Tool.RigGeometry.Stamp(config.Vehicle, tool),
@@ -90,13 +89,6 @@ public static class PassiveHost
             sim.LiveTest = new(-1, Models.Tool.RigGeometry.Stamp(config.Vehicle, config.Tool),
                 "Testing right and left · hold speed", SimulatorConfig.ResponseSettings.Capture(config),
                 Engagement: arm, RequestedAt: System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency);
-        }
-        if (action == "enable" && sim.LiveTest is not { Seconds: < 0 } &&
-            config.Tool.CurveCompensation && sim.LiveReady(config))
-        {
-            sim.LiveTest = null;
-            sim.Predictive = null;
-            sim.LiveArm = arm;
         }
     }
 

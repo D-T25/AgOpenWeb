@@ -7,7 +7,7 @@ using System.Diagnostics;
 namespace AgOpenWeb.Services.DraftCompensation;
 
 /// <summary>Opposing simulated disturbances on a settled AB pass. Time the tractor from the
-/// first Twol correction to 63% of that lateral step, excluding the feedback wait.</summary>
+/// first simulator correction to 63% of that lateral step, excluding the feedback wait.</summary>
 public sealed class DrillCalibration
 {
     public static void Request(ConfigurationStore config, string command)

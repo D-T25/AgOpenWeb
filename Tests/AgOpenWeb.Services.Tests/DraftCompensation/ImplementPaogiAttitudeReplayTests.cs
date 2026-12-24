@@ -26,6 +26,7 @@ public sealed class ImplementPaogiAttitudeReplayTests
     {
         var now = new DateTime(2026, 12, 11, 12, 34, 56, DateTimeKind.Utc);
         using var receiver = new ImplementGpsUdpReceiver();
+        var predictor = new PredictiveReplay();
         using var guidance = new ContinuousDraftGuidance(receiver, () => now);
         var plane = new LocalPlane(new Wgs84(48.1173, 11.5166666667), new SharedFieldProperties());
         var pass = TrackModel.FromABLine("AB", new Vec3(0, -100, 0), new Vec3(0, 100, 0));
@@ -42,7 +43,7 @@ public sealed class ImplementPaogiAttitudeReplayTests
             receiver.ProcessDatagram(Encoding.ASCII.GetBytes("$" + body + $"*{checksum:X2}\r\n"), now);
             Assert.That(receiver.LatestFix!.ReceivedUtc, Is.EqualTo(now));
             Assert.That(receiver.LatestFix.FixQuality, Is.EqualTo(4));
-            return guidance.Update(2, 0, frame * .2, pass, plane, 0, true, true, false, false, 0, 0, 1, height);
+            return predictor.Step(guidance, pass, guidance.Update(2, 0, frame * .2, pass, plane, 0, true, true, false, false, 0, 0, 1, height));
         }
 
         double applied = 0;

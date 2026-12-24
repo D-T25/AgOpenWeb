@@ -179,10 +179,12 @@ public class LiveResponseTests
             Fix(false);
             Fix(false);
             Assert.That(service.Diagnostics.Prediction,Is.Zero);
-            PassiveHost.LiveCommand(config,"enable");
+            PassiveHost.LiveCommand(config,"enable"); // Obsolete clients cannot arm steering.
+            Assert.That(Fix(false), Is.Zero);
+            PassiveHost.LiveCommand(config,"predict");
             Fix(false);
             Fix(false);
-            Assert.That(Math.Abs(service.Diagnostics.Prediction),Is.InRange(.00001,.01001));
+            Assert.That(Math.Abs(service.Diagnostics.Prediction),Is.InRange(.00001,.02001));
             PassiveHost.LiveCommand(config,"off");
             Fix(false);
             Assert.That(service.Diagnostics.Prediction,Is.Zero);

@@ -31,7 +31,7 @@ public class GuidanceRecorderTests
             recorder.Offer(new GuidanceRecorder.Sample(utc, 2, result with
                 { ImplementGpsErrorValid = true, ImplementCrossTrackError = .125 },
                 new ImplementGpsFix(utc, 48.1, 11, 4, 2, 1, 0, true), new(0, .05, .1, 0, 0, 1),
-                false, true, "Twol", null, 359, 12, 1, 0, 0, 0, 0, 2, 100, .5, true, null, false, null, 0));
+                false, true, "Monitoring", null, 359, 12, 1, 0, 0, 0, 0, 2, 100, .5, true, null, false, null, 0));
             service.RecordCycle(result, 3, true, 0, null, 0);
             recorder.Command("stop");
             service.RecordCycle(result, 4, false, 0, null, 0);

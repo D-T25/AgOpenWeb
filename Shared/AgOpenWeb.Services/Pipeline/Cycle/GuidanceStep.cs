@@ -1048,7 +1048,7 @@ internal sealed class GuidanceStep
 
     /// <summary>Driving along the track's own direction (A→B) where the tractor is? An AB line by
     /// its A→B heading, a curve by its nearest segment.</summary>
-    private static bool IsHeadingSameWayOn(Models.Track.Track track, double easting, double northing, double headingRad)
+    internal static bool IsHeadingSameWayOn(Models.Track.Track track, double easting, double northing, double headingRad)
     {
         var pts = track.Points;
         if (pts.Count < 2) return true;

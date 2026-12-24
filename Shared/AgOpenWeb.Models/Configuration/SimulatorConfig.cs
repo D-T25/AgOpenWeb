@@ -40,7 +40,6 @@ public class SimulatorConfig : SettingsObject
     // Live measurements have a separate file and never drive simulator disturbances.
     public volatile Calibration? LiveCalibration;
     public volatile PreviewSetting? LiveTest;
-    public volatile object? LiveArm;
     public sealed record PathSession(object Arm, bool Live, Calibration? Calibration, int Rig,
         double AntennaRight, double AntennaForward, double Height, bool Tilt);
     public volatile PathSession? Predictive;
@@ -49,7 +48,6 @@ public class SimulatorConfig : SettingsObject
     {
         Predictive = null;
         LiveTest = null;
-        LiveArm = null;
     }
 
     public bool LiveReady(ConfigurationStore config) =>

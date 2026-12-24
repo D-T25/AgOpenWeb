@@ -34,6 +34,12 @@ public class PassiveOffsetTests
         tool.TrailingHitchLength = Tow;
         tool.Offset = 6 * Inch;
         tool.ImplementGpsAntennaRight = antenna * Inch;
+        config.Simulator.Enabled = true;
+        if (enabled)
+        {
+            PassiveHost.ApplyDrillCommand(config, true, false, "sim.preview", "predict");
+            Assert.That(config.Simulator.Predictive?.Live, Is.False);
+        }
         var guidance = new GuidanceStep(config, null!, null!, null!, null!);
         var plane = new LocalPlane(new Wgs84(48,-97), new SharedFieldProperties());
         var now = DateTime.UnixEpoch;

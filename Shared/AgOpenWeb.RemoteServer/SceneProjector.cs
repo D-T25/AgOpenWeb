@@ -38,8 +38,7 @@ public sealed class SceneProjector : System.IDisposable
             if (sim.LiveTest is { } live && ReferenceEquals(live.Engagement, arm)) return live;
             if (sim.LiveCalibration is not { } measured) return new(0, 0, "Live · Not calibrated");
             if (!sim.LiveReady(_config)) return new(0, 0, "Live · Recalibrate for this setup");
-            bool armed = arm != null && ReferenceEquals(sim.LiveArm, arm) && _config.Tool.CurveCompensation;
-            return new(measured.Seconds, 0, (armed ? "Live curves armed" : "Live curves off") +
+            return new(measured.Seconds, 0, "Live calibrated · Predictive off" +
                 $" · R/L tractor {measured.RightDriftSeconds:F2}/{measured.LeftDriftSeconds:F2} s · centered {measured.RightRecovery:F2}/{measured.LeftRecovery:F2} s");
         }
         if (sim.Preview is { } test) return test;

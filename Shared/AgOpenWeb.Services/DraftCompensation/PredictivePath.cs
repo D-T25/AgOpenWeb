@@ -85,7 +85,7 @@ internal sealed class PredictivePath
         if (start)
         {
             // A pass change restarts prediction without jumping to a dormant
-            // Twol correction. Tightening the operator limit takes precedence.
+            // feedback correction. Tightening the operator limit takes precedence.
             _target = Clamp(ReferenceEquals(session, _session) ? _target : initialTarget, -cap, cap);
             _session = session;
             _track = track;

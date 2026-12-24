@@ -9,16 +9,14 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 
 namespace AgOpenWeb.Services.DraftCompensation;
 
-/// <summary>Owns implement-GPS acquisition and continuous pass correction.</summary>
+/// <summary>Owns implement-GPS acquisition and implement error measurement.</summary>
 public sealed class ContinuousDraftGuidance : IDisposable
 {
     private readonly object _gate = new();
-    private readonly TwolPassiveController _controller = new();
     private readonly ImplementGpsUdpReceiver _receiver;
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
     internal DateTime ProcessedUtc => _lastFixProcessedUtc;
-    internal SlopeTrim SimulatorTrim;
     private bool _contextReady, _usingPandaTilt, _usingSimulator;
     private TrackModel? _trackContext;
     private LocalPlane? _planeContext;
@@ -26,8 +24,6 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
     /// <summary>Latest implement distance from the selected pass, in metres (+ right).</summary>
     internal int ProjectedSegment { get; private set; } = -1;
-    internal double FilteredError => _controller.FilteredErrorMeters;
-    internal double ErrorRate => _controller.ErrorRateMetersPerSecond;
     public double ImplementCrossTrackErrorMeters { get; private set; }
     /// <summary>True while the latest implement fix can be used for live guidance.</summary>
     public bool HasValidImplementError { get; private set; }
@@ -104,8 +100,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
         double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null,
-        bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null,
-        int aggressiveness = 100, bool holdFeedback = false)
+        bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null)
     {
         ImplementGpsFix? fix = simulatedFix ?? _receiver.LatestFix;
         ObservedFix = fix;
@@ -160,7 +155,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
 
             ProjectedSegment = -1;
-            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return _controller.OffsetMeters;
+            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return 0;
 
             double workEast, workNorth;
             if (fix.LocalEastingMeters is double simulatedEast && fix.LocalNorthingMeters is double simulatedNorth)
@@ -215,13 +210,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
-            // Keep measuring the implement without accumulating Twol corrections during a test or predictive session.
-            if (holdFeedback) return _controller.OffsetMeters;
-            // Use Twol's manual controller with its default tuning: no preview, four-second
-            // correction interval, unity gains and early correction enabled.
-            return _controller.Update(fix.ReceivedUtc, targetError,
-                previewSeconds: 0, intervalSeconds: 4, tracking: aggressiveness, motion: 100,
-                acquire: 100, strength: aggressiveness, maximumOffsetMeters, earlyCorrection: true);
+            // Only an armed PredictivePath or explicit calibration may move the target.
+            return 0;
         }
     }
 
@@ -257,8 +247,6 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private void ResetCore()
     {
         ProjectedSegment = -1;
-        _controller.Reset();
-        SimulatorTrim = default;
         ImplementCrossTrackErrorMeters = 0;
         HasValidImplementError = false;
         ImplementDualAttitudeUnavailable = false;

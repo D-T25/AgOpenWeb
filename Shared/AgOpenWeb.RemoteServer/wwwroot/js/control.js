@@ -178,26 +178,15 @@ const pathButton = document.getElementById('predictive-path');
 pathButton.onclick = () => {
   if (!statusBar || !iHoldControl || pathButton.disabled) return;
   const selected = config.tool.previewStatus?.startsWith('Predictive ');
-  if (statusBar.simEnabled) return transport.send('sim.preview|' + (selected ? 'twol' : 'predict'));
+  if (statusBar.simEnabled) return transport.send('sim.preview|' + (selected ? 'off' : 'predict'));
   if (selected) return transport.send('passive.response|off');
   showConfirm('Arm predictive feedback on the tractor?',
-    `Experimental live steering replaces Twol for this T-wheel engagement. Path allowance up to ${Math.min(1, config.tool.draftMaximumOffsetMeters).toFixed(2)} m. Feedback can use the full combined target limit of ${config.tool.draftMaximumOffsetMeters.toFixed(2)} m. Target rate up to 0.20 m/s. Actual travel can exceed the target. Check clearance and be ready to disengage.`,
+    `Enable experimental live steering for this T-wheel engagement. Path allowance up to ${Math.min(1, config.tool.draftMaximumOffsetMeters).toFixed(2)} m. Feedback can use the full combined target limit of ${config.tool.draftMaximumOffsetMeters.toFixed(2)} m. Target rate up to 0.20 m/s. Actual travel can exceed the target. Check clearance and be ready to disengage.`,
     () => {
       if (iHoldControl && statusBar && !statusBar.simEnabled && !pathButton.disabled &&
           tick?.implementGpsErrorValid && config.tool.previewSeconds > 0)
         transport.send('passive.response|predict');
     });
-};
-const liveCurves = document.getElementById('live-curves');
-liveCurves.onclick = () => {
-  if (!iHoldControl || liveCurves.disabled || !statusBar || statusBar.simEnabled) return;
-  if (config.tool.previewStatus.startsWith('Live curves armed')) {
-    transport.send('passive.response|off');
-    return;
-  }
-  showConfirm('Arm live curve compensation?',
-    'Experimental. This changes real tractor steering on curves for this T-wheel engagement. Verify clearance and be ready to disengage.',
-    () => { if (iHoldControl && !statusBar?.simEnabled) transport.send('passive.response|enable'); });
 };
 const passiveGains = [...document.querySelectorAll('.drill-gain')].map(el => ({
   out:el.querySelector('output'), buttons:el.querySelectorAll('button')
@@ -257,22 +246,17 @@ function renderPassiveControls() {
     status.dataset.state = t.previewSeconds > 0 ? 'ready' : 'warn';
   }
   const help = document.getElementById('drill-help');
-  const armed = !sim && message?.startsWith('Live curves armed');
   const selected = !!message?.startsWith('Predictive ');
   pathButton.hidden = !statusBar;
   pathButton.disabled = !iHoldControl || (!selected && (running || !tick?.implementGpsErrorValid ||
     t.type !== 3 || t.trailingHitchLength <= .5 || (!sim && !(t.previewSeconds > 0))));
-  pathButton.textContent = selected ? 'Return to Twol' : sim ? 'Try predictive feedback' : 'Arm predictive feedback';
-  liveCurves.hidden = selected || sim || !statusBar;
+  pathButton.textContent = selected ? 'Disarm predictive feedback' : sim ? 'Try predictive feedback' : 'Arm predictive feedback';
   if (selected) calibrationBtn.disabled = true;
-  liveCurves.disabled = !iHoldControl || (!armed && (running || !t.curveCompensation ||
-    !(t.previewSeconds > 0) || !tick?.implementGpsErrorValid));
-  liveCurves.textContent = armed ? 'Disarm live curves' : 'Arm live curves';
   document.getElementById('response-mode').textContent = selected
-    ? 'Curve Compensation adds the calculated tractor path. Return to Twol before recalibrating.'
+    ? 'Curve Compensation adds the calculated tractor path. Disarm predictive feedback before recalibrating.'
     : sim
     ? 'SIM only. Simulated measurements cannot enable live prediction.'
-    : 'Live calibration steers right and left. Choose predictive feedback or keep Twol and arm live curves after calibration.';
+    : 'Live calibration steers right and left. Arm predictive feedback after calibration. Until armed, the T wheel monitors implement error only.';
   const note = selected ? (sim ? 'SIM estimates implement lag from drawbar length and speed.' :
     'Experimental live steering. Disengage AutoSteer for unexpected movement.') : running ? (sim ? 'Hold steady speed through both tests.' : 'Stay on one straight pass at steady speed. Do not force a steering change.')
     : reason || (sim ? 'Tests 25 cm of right drift, then left drift.' : 'Center on a clear test pass at 0.7–3 m/s. Hold steady speed.');

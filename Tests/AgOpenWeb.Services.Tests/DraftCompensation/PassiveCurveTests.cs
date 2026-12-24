@@ -23,6 +23,7 @@ public sealed class PassiveCurveTests
         private readonly LocalPlane _plane = new(new Wgs84(48.4, -97.5), new SharedFieldProperties());
         private readonly ContinuousDraftGuidance _guide;
 
+        private readonly PredictiveReplay _predictor = new();
         public Replay() => _guide = new(_receiver, () => _now);
         public void Dispose() { _guide.Dispose(); _receiver.Dispose(); }
         public void Wait() => _now = _now.AddSeconds(2);
@@ -41,8 +42,8 @@ public sealed class PassiveCurveTests
                 _receiver.ProcessDatagram(Encoding.ASCII.GetBytes("$" + body + $"*{check:X2}"), _now);
                 Assert.That(_receiver.LatestFix?.ReceivedUtc, Is.EqualTo(_now));
             }
-            return _guide.Update(2.5, tractor.Easting, tractor.Northing, track, _plane,
-                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal);
+            return _predictor.Step(_guide, track, _guide.Update(2.5, tractor.Easting, tractor.Northing, track, _plane,
+                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal), tractor, offset, nominal);
         }
     }
 

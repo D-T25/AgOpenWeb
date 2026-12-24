@@ -40,6 +40,7 @@ public sealed class SimulatedImplementGpsTests
     {
         DateTime now = Epoch;
         using var receiver = new ImplementGpsUdpReceiver();
+        var predictor = new PredictiveReplay();
         using var guidance = new ContinuousDraftGuidance(receiver, () => now);
         var plane = new LocalPlane(new Wgs84(48, -97), new SharedFieldProperties());
         var track = TrackModel.FromABLine("A-B", new Vec3(0, -100, 0), new Vec3(0, 100, 0));
@@ -52,9 +53,9 @@ public sealed class SimulatedImplementGpsTests
             double north = i * 0.4;
             var fix = SimulatedImplementGps.Create(now, tractor,
                 new Vec3(.2, north - 6, 0), 0, 0, 1.2, .25);
-            offset = guidance.Update(2, 0, north, track, plane, 0,
+            offset = predictor.Step(guidance, track, guidance.Update(2, 0, north, track, plane, 0,
                 enabled: true, autoSteerEngaged: true, reversing: false, inTurn: false,
-                antennaForeAftMeters: 1.2, antennaRightMeters: 0.25, maximumOffsetMeters: 1, simulatedFix: fix);
+                antennaForeAftMeters: 1.2, antennaRightMeters: 0.25, maximumOffsetMeters: 1, simulatedFix: fix));
         }
 
         Assert.That(offset, Is.LessThan(0), "a simulated implement right of the pass must steer the tractor left");

@@ -6,9 +6,9 @@ Passive guidance keeps the selected pass fixed. It moves the tractor's steering 
 sideways as needed to bring a trailing implement back onto the pass. The controller does
 not steer the implement directly.
 
-> **Experimental.** Field validation is pending. Live guidance defaults to Twol feedback on
-> straight AB passes and supported saved curves. Live response calibration steers the tractor.
-> [Predictive feedback](#predictive-feedback) requires separate arming. Hillside trim remains simulation only.
+> **Experimental.** Field validation is pending. The T wheel enables implement monitoring.
+> Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
+> requires a matching live calibration and explicit arming for each engagement.
 
 ## Quick start
 
@@ -16,11 +16,12 @@ not steer the implement directly.
 2. Open **Tool Configuration → Passive**. Check the implement geometry, antenna measurements and maximum correction under **Antenna and correction limits**.
 3. For a software trial, open the [drill simulator](#drill-simulator) with steering hardware disconnected. For receiver setup, see [GPS connection](#gps-connection). The implement uses UDP **9990**.
 4. Check the [conditions for correction](#when-correction-runs). On the display holding control, tap the **T wheel** below AutoSteer to toggle Passive. Hold it for about half a second to adjust aggressiveness.
-5. Watch the [implement lightbar](#lightbars) to see where the drill is relative to the pass. The antenna globe can appear with Passive off. It shows position availability, not RTK quality.
+5. For corrections, follow [Predictive feedback](#predictive-feedback). The T wheel alone monitors the implement.
+6. Watch the [implement lightbar](#lightbars) to see where the drill is relative to the pass. The antenna globe can appear with Passive off. It shows position availability, not RTK quality.
 
 **If the implement loses its fix**, Passive disengages. Tractor guidance can continue
 on its normal target while its own requirements are met. Once the implement signal
-is healthy, check the drill position and tap the T wheel to re-engage. Signal
+is healthy, check the drill position and tap the T wheel and arm Predictive again when safe. Signal
 recovery alone leaves Passive off.
 
 ## Record a guidance test
@@ -56,13 +57,13 @@ The controller column identifies the selected mode. An armed mode can still outp
 
 ## Guidance diagnostics and simulator checks
 
-Open **Tool Configuration → Passive → Guidance diagnostics** to inspect the tractor and implement errors, Twol feedback, predictive correction, final tractor offset, GPS age, roll and processing time. The final offset includes any damping and limits. It changes the tractor target while the pass stays fixed.
+Open **Tool Configuration → Passive → Guidance diagnostics** to inspect the tractor and implement errors, feedback correction, path correction, final tractor offset, GPS age, roll and processing time. The final offset includes any damping and limits. It changes the tractor target while the pass stays fixed.
 
 With the simulator disconnected from steering hardware, open **Drill → Simulated GPS**. Select a normal fix, up to 2 cm of lateral noise, a 300 ms delay, or signal loss. The receiver selection is locked during calibration. Loss disengages Passive. Restore Normal and tap the T wheel to engage again. These controls affect the simulated observation only.
 
 For developer details, see [how the GPS worker and host divide responsibility](ARCHITECTURE.md#passive-implement-guidance).
 
-On AB lines with Normal simulated GPS, a virtual trailing tool uses an extra correction between Twol updates. It estimates lateral slip from tool motion relative to the drawbar from the tool to the hitch. It scales slip by drawbar length and combines it with filtered cross-track error and error rate. A change in slip adds a temporary correction. The prediction period shortens with drawbar length and increasing speed, up to 1.2 seconds. The correction also accounts for tractor motion across the line. The trim subtracts any correction Twol already supplies in the same direction. The extra offset is limited to 24 cm and changes at up to 35 cm/s. Disengagement and invalid fixes clear the trim immediately. Calibration, injected delay or noise, live GPS and simulator output to steering hardware bypass the trim. The guidance line stays fixed.
+
 
 ## Enable passive guidance
 
@@ -121,18 +122,13 @@ a separate UDP receiver and never reads a virtual fix.
 Open **Tool Configuration → Passive**. Tap the T wheel to toggle Passive. Hold it for
 about half a second to adjust Aggressiveness without toggling guidance. The popup closes
 after six seconds or a tap outside. Both sets of − and + buttons adjust the same tool
-setting in 5-point steps from 50% to 150%. At 100% Twol uses the original tuning.
-The adjustment scales tracking gain and the rate limits for correction and release.
+setting in 5-point steps from 50% to 150%. This scales predictive feedback gain.
 The maximum correction and antenna measurements are under **Antenna and correction limits**.
 
-**Curve Compensation** is off by default. In software simulation it adds geometry-based
-prediction to Twol on bends. Off leaves the selected feedback controller active on curves. The simulator starts with a 1.2 second estimate. Live prediction requires a measured result.
-
-With Curve Compensation enabled the software simulator adds up to 5 cm of outward
-tractor correction for slowly changing inside error, limited to 25% of the geometric
-offset. It fades as the bend ends. On AB straights, simulated drawbar guidance opposes
-lateral drill motion within 10 cm of center by up to 2 cm, except during calibration.
-Both adjustments respect the total offset limit and leave the reference pass fixed.
+**Curve Compensation** adds a calculated tractor path to predictive feedback.
+With it off, feedback remains active on curves when armed. Live prediction requires
+a matching live calibration. The software simulator can use a 1.2 second estimate.
+Inside trim adds up to 5 cm outward, limited to 25% of geometric offset.
 
 To measure the delay, select a trailing implement with hitch-to-wheel distance above
 0.5 m. Disable simulator control of real steering. Apply Level in SIM → Drill and drive
@@ -140,7 +136,7 @@ a straight AB pass at steady working speed with AutoSteer and Passive engaged. W
 tap **Calibrate Implement** on the Passive tab. The simulator briefly introduces 25 cm of
 right drift, clears it, waits for two seconds of centered travel, then applies 25 cm of
 left drift. Hold steady speed throughout. Each test times tractor motion opposite the
-drift to 63% of the first correction of at least 2 cm. Both must succeed. Curve preview
+drift to 63% of a fixed 5 cm simulator step. Both must succeed. Curve preview
 uses the mean delay. The host saves both times for comparison.
 
 ### Live Implement Response Calibration
@@ -197,9 +193,8 @@ Disengage AutoSteer if motion is unexpected. A target limit does not guarantee c
 3. Select **Arm predictive feedback** and confirm. Check for **Predictive live ·
    calculated path**. With Curve Compensation off the display says **feedback only**.
    The aggressiveness buttons adjust feedback strength while driving.
-4. **Return to Twol** clears predictive feedback and curve arming. To try the older
-   Twol controller with curvature preview instead, select **Arm live curves**.
-   It uses mean tractor response only.
+4. **Disarm predictive feedback** returns the passive target to zero. Tractor AutoSteer
+   may stay engaged and steer toward its nominal pass. There is no fallback controller.
 
 Predictive feedback updates on fresh implement fixes. It estimates movement still
 in progress using tractor displacement, speed, drawbar length and the mean tractor
@@ -215,7 +210,7 @@ faster as the previous filtered error grows from 8 to 33 mm. On curves with Curv
 Compensation enabled, this adaptation fades out as either the calculated or applied
 preview reaches 25 mm in magnitude. It returns as both fall toward zero. With Curve
 Compensation off, curved tracks retain the original feedback. Repeated implement
-fixes do not trigger extra corrections. The T wheel alone still selects Twol.
+fixes do not trigger extra corrections. The T wheel alone monitors implement error.
 
 **Predictive correction limits** apply in live and virtual predictive mode. Check
 **Maximum tractor correction** and clearance before arming. A previous setup with a
@@ -230,7 +225,7 @@ fixes do not trigger extra corrections. The T wheel alone still selects Twol.
 
 The target limits describe commands, not actual tractor travel. A smaller configured maximum
 takes effect immediately. Disengagement or a fault can remove the target immediately.
-The separate Twol live curve option keeps its original 20 cm preview and 10 cm/s rate.
+
 
 On a straight pass, feedback can use the entire configured maximum. With a 1 m
 maximum and a 35 cm calculated target to the right, feedback can add up to 65 cm
@@ -272,13 +267,9 @@ another display. Exporting the tool profile alone excludes the new records.
 
 ### Curve prediction
 
-The predictor samples curvature along the fixed implement pass. The sample spacing uses
-the current tractor goal look-ahead and the hitch-to-wheel length. The response distance
-uses speed times delay, bounded by the tractor look-ahead plus drawbar length. An empirical
-0.65 drawbar-length setback estimates the part of the bend loading the trailer. The
-circular-path estimate adds an outward tractor correction in bends and releases it on
-straights. The sum with Twol is bounded by Maximum tractor correction. Sharp transitions,
-articulation and soil dynamics can differ materially from this model.
+Curve Compensation uses the nominal pass tangent, measured tractor response and
+implement geometry. The combined target stays within Maximum tractor correction.
+Sharp transitions, articulation and soil dynamics can differ from this model.
 
 The automated S-course comparison uses a 55 m radius, a 1.2 s first-order tractor model
 and a constrained trailer. Its exit RMS covers 10 seconds per exit. These results are
@@ -375,7 +366,7 @@ Open **Tool Config → Passive**:
 
 | Setting | Meaning | Default / range |
 |---|---|---|
-| Passive implement guidance | Engage or disengage correction, also controlled by the T wheel | Off by default |
+| Passive implement guidance | Enable monitoring with the T wheel. Turning it off clears correction | Off by default |
 | Aggressiveness | Strength of implement correction | 100% by default, 50% to 150% in whole percentages |
 | Antenna forward / rearward | Signed distance from implement working point to antenna; forward is positive | −20 m to +20 m |
 | Antenna right / left | Signed distance; right is positive | −10 m to +10 m |
@@ -410,7 +401,8 @@ Light Bar display settings.
 
 Correction is applied only when all of these are true:
 
-- The feature is enabled and autosteer is engaged.
+- AutoSteer and the T wheel are engaged and Predictive is armed for this trailing tool.
+- Live prediction requires matching live calibration and a fix no older than 0.5 seconds.
 - The tractor is moving forward on an AB line or supported saved curve.
 - The tractor and implement are moving at least 0.7 m/s.
 - In live operation the tractor must be RTK fixed and pass its configured GPS quality checks.
@@ -426,11 +418,10 @@ when passive correction is unavailable.
 
 ## Controller behavior
 
-The controller adapts Twol's filtered-error and interval-based feedback. It normally waits
-up to four seconds between corrections, but can correct sooner when the implement crosses,
-moves away from, or stops improving relative to the pass. Predicted overshoot releases an
-existing offset at a bounded rate. At 100% the adaptation uses Twol's default tuning: zero preview,
-four-second interval, unity tracking/motion/acquire/strength gains, and early correction on.
+Predictive feedback is the sole passive controller. It estimates steady draft from the
+implement error, its rate of change and the previous tractor position. Near the pass,
+it holds fine correction below 3 mm of estimated residual and resumes above 12 mm.
+The calculated curve path can still change while fine correction holds.
 The maximum additional tractor correction is adjustable in Tool Configuration.
 
 The implement GPS is projected from antenna position to the working point using the
@@ -453,16 +444,18 @@ of right drift. Left and right are relative to travel.
 
 | Course | Passive off | Passive on |
 |---|---:|---:|
-| Straight, either direction | 4.00 in right | 0.40 in right |
-| 100 m radius arc, A to B | 11.31 in right | 0.72 in right |
-| Same arc, B to A | 3.33 in left | 0.64 in right |
+| Straight, either direction | 4.00 in right | 0.12 in right |
+| 100 m radius arc, A to B | 11.31 in right | 0.08 in right |
+| Same arc, B to A | 3.33 in left | 0.14 in right |
 
 Moving the simulated antenna to the center and updating its setting produced the same
 mean errors to six decimal places. The test uses production feedback and models the
 tractor response. It does not exercise a steering motor. The remaining straight error
 and the difference between turns are open tuning questions.
 
-### Simulated hillside results
+### Historical simulated hillside results
+
+These results predate predictive-only operation.
 
 The simulator met the provisional RMS tracking goals in 16 of 19 scenarios. The three motor models missed the one-inch goal during an abrupt reversal. Each used a 6 m drawbar at 2 m/s. Times below measure how long the drill took to return within one inch and stay there.
 
@@ -497,13 +490,8 @@ reported for this implementation.
 ## Licensing notes
 
 The AgOpenWeb repository's [LICENSE.md](../LICENSE.md) is Apache-2.0, which GitHub uses to
-display the repository license. The passive feedback controller is adapted from Brian
-Tischler's Twol project, commit
-[`cce4944`](https://github.com/D-T25/Twol/commit/cce4944fd60676525e8b802750510c757520c188),
-with the licensing history described in the repository notice. Written confirmation
-for upstream review remains pending. Attribution and the source-license discrepancy are
-recorded in the repository [NOTICE](../NOTICE). The controller source also keeps its
-attribution. The implement GPS receiver,
+display the repository license. Historical controller attribution is preserved in
+[NOTICE](../NOTICE). The implement GPS receiver,
 working-point projection, curve handling, and AgOpenWeb integration are maintained in this
 repository under its Apache-2.0 license. Renato's separate firmware remains separately licensed
 and is not copied into this repository.

@@ -56,7 +56,7 @@ internal struct SlopeTrim
         const double dampingSeconds = 1;
         double correction = .82 * _drift + .8 * responseScale * error + leadSeconds * rate + lead + dampingSeconds * across;
 
-        // Supply only the correction that Twol has not already provided.
+        // Supply only the correction that feedback has not already provided.
         double gain = Math.Clamp(strength / 100, .5, 1.25);
         double demand = -Math.Clamp(gain * correction, -.24, .24);
         if (feedback * demand > 0)
