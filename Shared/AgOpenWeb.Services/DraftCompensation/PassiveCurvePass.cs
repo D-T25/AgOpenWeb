@@ -21,7 +21,15 @@ internal static class PassiveCurvePass
     public static bool TryError(IReadOnlyList<Vec3> path, bool closed,
         double tractorE, double tractorN, double implementE, double implementN,
         double separation, out double error)
+        => TryError(path, closed, tractorE, tractorN, implementE, implementN, separation,
+            default, 0, out error, out _, out _);
+
+    public static bool TryError(IReadOnlyList<Vec3> path, bool closed,
+        double tractorE, double tractorN, double implementE, double implementN,
+        double separation, DraftGeometry rig, double speed, out double error,
+        out double tractorError, out double preview)
     {
+        tractorError = preview = 0;
         error = 0;
         if (path.Count < 3) return false;
 
@@ -72,7 +80,55 @@ internal static class PassiveCurvePass
         }
 
         error = implement.Error;
-        return double.IsFinite(error);
+        tractorError = tractor.Error + rig.ToolShift;
+        if (rig.Tow > 0)
+            preview = Preview(path, closed, length, tractor.Station, rig, speed);
+        return double.IsFinite(error) && double.IsFinite(tractorError) && double.IsFinite(preview);
+    }
+
+    // Estimate the normal displacement between a tangent from the desired tool path
+    // and the pass at the hitch. Shift the sampling window by the steering delay.
+    private static double Preview(IReadOnlyList<Vec3> path, bool closed, double length,
+        double tractorStation, DraftGeometry rig, double speed)
+    {
+        double reach = rig.Tow + rig.BehindPivot;
+        if (reach < 1 || length < reach + 2) return 0;
+        double direction = rig.SameWay ? 1 : -1;
+        double end = tractorStation + direction * (.8 * speed - rig.Hitch);
+        double start = end - direction * reach;
+        double span = Math.Clamp(reach * .2, 1, 4);
+        if (!closed && (Math.Min(start, end) < span || Math.Max(start, end) > length - span))
+            return 0;
+
+        (double E, double N) Sample(double station)
+        {
+            if (closed) station = (station % length + length) % length;
+            int count = closed ? path.Count : path.Count - 1;
+            for (int i = 0; i < count; i++)
+            {
+                Vec3 a = path[i], b = path[(i + 1) % path.Count];
+                double x = b.Easting - a.Easting, y = b.Northing - a.Northing;
+                double size = Math.Sqrt(x * x + y * y);
+                if (size < 1e-6) continue;
+                if (station <= size)
+                    return (a.Easting + x * station / size, a.Northing + y * station / size);
+                station -= size;
+            }
+            return (double.NaN, double.NaN);
+        }
+
+        var a = Sample(start - span);
+        var b = Sample(start + span);
+        var origin = Sample(start);
+        var hitch = Sample(end);
+        double dx = b.E - a.E, dy = b.N - a.N;
+        double norm = Math.Sqrt(dx * dx + dy * dy);
+        if (norm < span) return 0;
+        // Right of the stored pass is positive, independent of travel direction.
+        double delta = ((origin.E - hitch.E) * dy - (origin.N - hitch.N) * dx) / norm;
+        double factor = (rig.Tow * rig.Tow - rig.BehindPivot * rig.BehindPivot
+            - rig.Hitch * rig.Hitch) / (reach * reach);
+        return delta * factor;
     }
 
     private static Projection Project(Vec3 a, double ux, double uy, double span, double station,

@@ -875,7 +875,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth,
                 t.ContinuousDraftEnabled, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight,
-                t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters),
+                t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters, t.DraftAggressiveness),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
@@ -985,6 +985,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + t.ImplementGpsAntennaRight.GetHashCode();
         h = h * 31 + t.ImplementGpsAntennaHeight.GetHashCode();
         h = h * 31 + t.DraftMaximumOffsetMeters.GetHashCode();
+        h = h * 31 + t.DraftAggressiveness.GetHashCode();
         for (int i = 0; i < 16; i++) h = h * 31 + t.GetSectionWidth(i).GetHashCode() + (int)t.GetSectionColor(i);
         for (int i = 0; i < 9; i++) h = h * 31 + t.GetZoneEndSection(i);
         h = h * 31 + (int)t.SingleCoverageColor;

@@ -22,10 +22,10 @@ The feature supports straight AB passes and supported saved curves. Curve correc
 compares against the selected parallel curve, including pass offset and nudge. The current
 work has not been validated on a tractor or drill.
 
-When the built-in simulator is active, AgOpenWeb supplies a virtual RTK-fixed implement GPS
-with dual heading and a known 20 cm right-side draft. This makes the correction visible
-without an implement receiver. The synthetic fix is used only with the built-in simulator;
-live operation continues to require implement GPS.
+The built-in simulator generates a virtual RTK-fixed fix with dual heading. A single trailing
+tool uses the simulated working centre and heading, including the lateral section offset.
+It waits for the tool pose to be ready. Other mounts retain the synthetic 20 cm right drift.
+Live guidance rejects simulator fixes and switching source clears the correction.
 
 ## GPS connection
 
@@ -92,6 +92,7 @@ Open **Tool Config → Passive**:
 | Antenna forward / rearward | Signed distance from implement working point to antenna; forward is positive | −20 m to +20 m |
 | Antenna right / left | Signed distance; right is positive | −10 m to +10 m |
 | Height above working point | Vertical distance from working point to antenna; set to zero to disable tilt projection | 0 m to 10 m; default 0 |
+| Trailing tool aggressiveness | Blends approach and tracking gains for single trailing tools | 0 to 100%, default 50% |
 | Maximum line correction | Maximum additional offset to the guidance line | Default 1.0 m; 0.1 m to 3.0 m |
 
 Enter antenna offsets from the implement's working point, not from the hitch. Measure with
@@ -130,12 +131,25 @@ when passive correction is unavailable.
 
 ## Controller behavior
 
-The controller adapts Twol's filtered-error and interval-based feedback. It normally waits
-up to four seconds between corrections, but can correct sooner when the implement crosses,
-moves away from, or stops improving relative to the pass. Predicted overshoot releases an
-existing offset at a bounded rate. The adaptation uses Twol's default tuning: zero preview,
-four-second interval, unity tracking/motion/acquire/strength gains, and early correction on.
-The configured maximum line offset remains adjustable in Tool Config.
+The implement follows the selected pass and nudge. The tractor target separately accounts
+for lateral tool offset. For a single trailing implement the controller uses the configured
+hitch, wheel pivot and working point. It samples the saved curve ahead, estimates outward
+displacement from the tangent and allows 0.8 seconds for tractor response. Near open ends
+without enough path it falls back to feedback. This is a local approximation.
+
+One aggressiveness setting adjusts both phases. Larger errors use an absolute correction
+that tapers as the tool approaches the pass. Near the line a slow retained trim corrects
+persistent error. The response estimate includes tow length divided by speed. Corrections
+are limited to 0.10–0.20 m/s and the configured maximum. Changing geometry or tuning clears
+the learned state. Fixed and tank-between tools retain Twol interval feedback.
+
+The operator gets one notice when the offset stays at the limit for two seconds with at
+least 2 cm of error in the direction requiring more correction. Check the geometry and
+available clearance. A limit warning does not establish that a larger offset is safe.
+
+The predictor changes the line target only. It does not solve a full tractor trajectory,
+measure steering rate limits or calibrate response from field data. Test in simulation
+before considering use on machinery.
 
 The implement GPS is projected from antenna position to the working point using the
 heading-based forward/right lever arm. If antenna height is nonzero, roll also projects that
@@ -151,14 +165,6 @@ dotnet test Tests/AgOpenWeb.Services.Tests/AgOpenWeb.Services.Tests.csproj \
   --filter 'FullyQualifiedName~DraftCompensation'
 ```
 
-The December 11 test report and simulation comparison describe the previous controller and
-do not validate this Twol-based adaptation. On December 16, the focused DraftCompensation
-suite passed 37 tests locally. Models passed 558 tests, ViewModels 776, and RemoteServer 82.
-The scenario harness projects built and the guidance runner passed. The full service suite
-had no recorded final result when the workspace went offline. The settings-reader check
-was blocked by the workspace's named-pipe restriction. See the pull request for CI status.
-The simulator and receiver checks cover generated implement fixes and do not prove field performance.
-
 These checks use generated fixes, captured field definitions, and simulated paths. They do
 not verify your specific UM982 configuration, bridge/Teensy wiring, radio/network delivery,
 field sign conventions, or actual tractor/drill response. No on-tractor test has been
@@ -167,7 +173,7 @@ reported for this implementation.
 ## Licensing notes
 
 The AgOpenWeb repository's [LICENSE.md](../LICENSE.md) is Apache-2.0, which GitHub uses to
-display the repository license. The passive feedback controller is adapted from Brian
+display the repository license. The fallback feedback controller is adapted from Brian
 Tischler's Twol project, commit
 [`cce4944`](https://github.com/D-T25/Twol/commit/cce4944fd60676525e8b802750510c757520c188),
 under Apache-2.0, as confirmed by Brian. Attribution and the source-license discrepancy are

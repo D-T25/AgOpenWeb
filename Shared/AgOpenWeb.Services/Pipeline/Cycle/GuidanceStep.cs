@@ -95,15 +95,12 @@ internal sealed class GuidanceStep
     /// <summary>The working state, handed to the U-turn's state machine (declared above) and read by tests.</summary>
     public GuidanceWorkingState Working => _guidanceWorking;
 
-    /// <summary>The exact selected parallel curve used by guidance, for implement error projection.</summary>
-    public IReadOnlyList<Vec3>? NominalCurvePass(Models.Track.Track track, int passNumber, double nudgeOffset,
-        double easting, double northing, double headingRad)
+    /// <summary>Nominal implement pass, before tractor tool shift and feedback.</summary>
+    public IReadOnlyList<Vec3>? NominalCurvePass(Models.Track.Track track, int passNumber, double nudgeOffset)
     {
         if (!PassiveCurvePass.Supports(track)) return null;
-        bool sameWay = IsHeadingSameWayOn(track, easting, northing, headingRad);
         double widthMinusOverlap = _configStore.ActualToolWidth - _configStore.Tool.Overlap;
-        double shift = Models.Track.PassGeometry.ToolShift(_configStore.Tool.Offset, sameWay);
-        double offset = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset, shift);
+        double offset = Models.Track.PassGeometry.Offset(track, passNumber, widthMinusOverlap, nudgeOffset);
         if (Math.Abs(offset) < 0.01) return track.Points;
         var pass = _offsetPasses.Get(track, offset, _configStore.Guidance.UTurnRadius);
         return pass.Points.Count >= 3 ? pass.Points : null;
@@ -1037,7 +1034,7 @@ internal sealed class GuidanceStep
 
     /// <summary>Driving along the track's own direction (A→B) where the tractor is? An AB line by
     /// its A→B heading, a curve by its nearest segment.</summary>
-    private static bool IsHeadingSameWayOn(Models.Track.Track track, double easting, double northing, double headingRad)
+    internal static bool IsHeadingSameWayOn(Models.Track.Track track, double easting, double northing, double headingRad)
     {
         var pts = track.Points;
         if (pts.Count < 2) return true;

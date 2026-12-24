@@ -182,6 +182,7 @@ public static partial class RemoteServerWiring
             case "tool.implementGpsAntennaRight": if (D(out var td2)) tool.ImplementGpsAntennaRight = td2; return;
             case "tool.implementGpsAntennaHeight": if (D(out var td4)) tool.ImplementGpsAntennaHeight = td4; return;
             case "tool.draftMaximumOffsetMeters": if (D(out var td3)) tool.DraftMaximumOffsetMeters = td3; return;
+            case "tool.draftAggressiveness": if (D(out var draftGain)) tool.DraftAggressiveness = draftGain; return;
             case "tool.slowSpeedCutoff": if (D(out var t11)) tool.SlowSpeedCutoff = t11; return;
             case "tool.coverageMargin": if (D(out var t12)) tool.CoverageMargin = t12; return;
             // The operator's section count and default width set every section (#676).

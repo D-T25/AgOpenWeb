@@ -27,7 +27,7 @@ public sealed class PassiveCurveTests
         public void Wait() => _now = _now.AddSeconds(2);
 
         public double Step(TrackModel track, IReadOnlyList<Vec3>? nominal, double offset, Vec3 tractor, Vec3 implement,
-            bool enabled = true, bool reverse = false, bool turn = false, bool fresh = true, int quality = 4)
+            bool enabled = true, bool reverse = false, bool turn = false, bool fresh = true, int quality = 4, DraftGeometry geometry = default)
         {
             _now = _now.AddMilliseconds(200);
             if (fresh)
@@ -41,7 +41,7 @@ public sealed class PassiveCurveTests
                 Assert.That(_receiver.LatestFix?.ReceivedUtc, Is.EqualTo(_now));
             }
             return _guide.Update(2.5, tractor.Easting, tractor.Northing, track, _plane,
-                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal);
+                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal, geometry: geometry);
         }
     }
 
@@ -146,11 +146,15 @@ public sealed class PassiveCurveTests
         Assert.That(PassiveCurvePass.TryError(bow, false, 3, 3, 0, 0, 4.3, out _), Is.False);
     }
 
+    [TestCase(25, 1, 1, 0, true)]
+    [TestCase(45, -1, -1, 0, true)]
+    [TestCase(100, 1, -1, 6, true)]
+    [TestCase(150, -1, 1, -6, true)]
     [TestCase(25, 1, 1, 0)]
     [TestCase(45, -1, -1, 0)]
     [TestCase(100, 1, -1, 6)]
     [TestCase(150, -1, 1, -6)]
-    public void MatchedCircularTowSimulationReducesImplementError(double radius, int side, int travel, double selected)
+    public void MatchedCircularTowSimulationReducesImplementError(double radius, int side, int travel, double selected, bool predictive = false)
     {
         var track = Circle(radius, side, true);
         var nominal = CurveProcessing.CreateOffsetCurve(track.Points, selected);
@@ -170,7 +174,8 @@ public sealed class PassiveCurveTests
                 double dx = tool.Easting - tractor.Easting, dy = tool.Northing - tractor.Northing;
                 double len = Math.Sqrt(dx * dx + dy * dy);
                 tool = new(tractor.Easting + dx * tow / len, tractor.Northing + dy * tow / len, 0);
-                double updated = replay.Step(track, nominal, selected, tractor, tool, enabled);
+                double updated = replay.Step(track, nominal, selected, tractor, tool, enabled,
+                    geometry: predictive ? new DraftGeometry(tow, 0, 0, 0, travel > 0, 50, false) : default);
                 Assert.That(Math.Abs(updated - correction), Is.LessThanOrEqualTo(.20000001));
                 correction = updated;
                 peak = Math.Max(peak, Math.Abs(correction));

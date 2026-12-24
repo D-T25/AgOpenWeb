@@ -1128,6 +1128,14 @@ tool.defaultSectionWidth
   js       totalWidth: core.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
+tool.draftAggressiveness
+  writes   ToolConfig.DraftAggressiveness
+  app      GpsPipelineService.RunCycle
+  page     SceneProjector.BuildConfig -> DraftAggressiveness
+  page     SceneProjector.ConfigFingerprint
+  js       draftAggressiveness: used by no script; shown in index.html
+  save     ToolProfileJsonService
+
 tool.draftMaximumOffsetMeters
   writes   ToolConfig.DraftMaximumOffsetMeters
   app      GpsPipelineService.RunCycle
@@ -1424,7 +1432,6 @@ tool.offset
   app      ContourStep.ProcessContour
   app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
-  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
@@ -1455,7 +1462,6 @@ tool.offsetSide
   app      ContourStep.ProcessContour
   app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
-  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
   app      JobRig.From
@@ -1574,6 +1580,7 @@ tool.overlapSide
 
 tool.pivotSide
   writes   ToolConfig.TrailingToolToPivotLength
+  app      GpsPipelineService.RunCycle
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.Geometry
@@ -1694,6 +1701,7 @@ tool.tankTrailingHitchLength
 
 tool.trailingHitchLength
   writes   ToolConfig.TrailingHitchLength
+  app      GpsPipelineService.RunCycle
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.Geometry
@@ -1711,6 +1719,7 @@ tool.trailingHitchLength
 
 tool.trailingToolToPivotLength
   writes   ToolConfig.TrailingToolToPivotLength
+  app      GpsPipelineService.RunCycle
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.Geometry
@@ -2004,6 +2013,7 @@ vehicle.frontHitchLength
 
 vehicle.hitchLength
   writes   VehicleConfig.HitchLength
+  app      GpsPipelineService.RunCycle
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.AttachX

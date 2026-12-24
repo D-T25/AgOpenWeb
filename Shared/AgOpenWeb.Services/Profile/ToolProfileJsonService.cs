@@ -138,6 +138,7 @@ public static class ToolProfileJsonService
                 ImplementGpsAntennaRight = store.Tool.ImplementGpsAntennaRight,
                 ImplementGpsAntennaHeight = store.Tool.ImplementGpsAntennaHeight,
                 DraftMaximumOffsetMeters = store.Tool.DraftMaximumOffsetMeters,
+                DraftAggressiveness = store.Tool.DraftAggressiveness,
                 HitchType = store.Tool.HitchType,
                 IsToolTrailing = store.Tool.IsToolTrailing,
                 IsToolTBT = store.Tool.IsToolTBT,
@@ -224,6 +225,7 @@ public static class ToolProfileJsonService
         store.Tool.ImplementGpsAntennaRight = dto.Tool?.ImplementGpsAntennaRight ?? 0.0;
         store.Tool.ImplementGpsAntennaHeight = dto.Tool?.ImplementGpsAntennaHeight ?? 0.0;
         store.Tool.DraftMaximumOffsetMeters = dto.Tool?.DraftMaximumOffsetMeters ?? 1.0;
+        store.Tool.DraftAggressiveness = dto.Tool?.DraftAggressiveness ?? 50;
         store.Tool.HitchType = dto.Tool?.HitchType ?? 0;
         store.Tool.IsToolTrailing = dto.Tool?.IsToolTrailing ?? false;
         store.Tool.IsToolTBT = dto.Tool?.IsToolTBT ?? false;
@@ -366,6 +368,7 @@ public static class ToolProfileJsonService
         public double? ImplementGpsAntennaRight { get; set; }
         public double? ImplementGpsAntennaHeight { get; set; }
         public double? DraftMaximumOffsetMeters { get; set; }
+        public double? DraftAggressiveness { get; set; }
         public int HitchType { get; set; }
         public bool IsToolTrailing { get; set; }
         public bool IsToolTBT { get; set; }

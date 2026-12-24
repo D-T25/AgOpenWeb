@@ -508,7 +508,7 @@ public record ToolConfigDto(
     double TotalWidth,
     bool ContinuousDraftEnabled, double ImplementGpsAntennaForeAft,
     double ImplementGpsAntennaRight, double ImplementGpsAntennaHeight,
-    double DraftMaximumOffsetMeters);
+    double DraftMaximumOffsetMeters, double DraftAggressiveness = 50);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 public record UturnConfigDto(int Style, double Extension, int Smoothing, double Radius, double DistanceFromBoundary, double MaxTurnLength);

@@ -485,6 +485,7 @@ public static class WireCodec
         w.Write(t.ImplementGpsAntennaRight);
         w.Write(t.ImplementGpsAntennaHeight);
         w.Write(t.DraftMaximumOffsetMeters);
+        w.Write(t.DraftAggressiveness);
         return ms.ToArray();
     }
 

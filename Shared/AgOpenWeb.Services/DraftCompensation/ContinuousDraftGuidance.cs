@@ -18,6 +18,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
     private bool _contextReady;
+    private DraftGeometry _geometry;
+    private readonly PredictiveDraftController _predictive = new();
     private DateTime? _atLimitSince;
     private double _limitDirection;
     public double? ActiveDraftLimitMeters { get; private set; }
@@ -82,12 +84,20 @@ public sealed class ContinuousDraftGuidance : IDisposable
         TrackModel track, LocalPlane? localPlane, double selectedLineOffset,
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
-        double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null)
+        double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null,
+        DraftGeometry geometry = default, bool? requireSimulatedFix = null)
     {
         ImplementGpsFix? fix = _receiver.LatestFix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
         bool isCurve = PassiveCurvePass.Supports(track) && nominalCurve is { Count: >= 3 };
-        bool eligible = enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn
+        bool eligible = double.IsFinite(maximumOffsetMeters) && maximumOffsetMeters >= .1
+            && double.IsFinite(tractorSpeedMetersPerSecond) && double.IsFinite(tractorEasting)
+            && double.IsFinite(tractorNorthing) && double.IsFinite(selectedLineOffset)
+            && double.IsFinite(geometry.ToolShift) && geometry.Tow is >= 0 and <= 100
+            && geometry.Hitch is >= 0 and <= 100 && geometry.BehindPivot is >= -100 and <= 100
+            && geometry.Aggressiveness is >= 0 and <= 100
+            && (requireSimulatedFix == null || requireSimulatedFix == (fix?.LocalEastingMeters != null))
+            && enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn
             && localPlane != null && fix != null && fix.FixQuality == 4
             && double.IsFinite(antennaForeAftMeters) && double.IsFinite(antennaRightMeters)
             && double.IsFinite(antennaHeightMeters) && antennaHeightMeters >= 0
@@ -111,7 +121,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
 
             bool changed = _contextReady
-                && (!ReferenceEquals(_trackContext, track)
+                && (geometry != _geometry || !ReferenceEquals(_trackContext, track)
                     || !ReferenceEquals(_planeContext, localPlane)
                     || Math.Abs(_lineOffsetContext - selectedLineOffset) > 1e-9
                     || Math.Abs(_foreAftContext - antennaForeAftMeters) > 1e-9
@@ -121,6 +131,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             if (changed) ResetCore();
             if (!_contextReady)
             {
+                _geometry = geometry;
                 _trackContext = track;
                 _planeContext = localPlane;
                 _lineOffsetContext = selectedLineOffset;
@@ -131,7 +142,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 _contextReady = true;
             }
 
-            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return _controller.OffsetMeters;
+            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return geometry.Tow > 0 ? _predictive.Offset : _controller.OffsetMeters;
 
             double workEast, workNorth;
             if (fix.LocalEastingMeters is double simulatedEast && fix.LocalNorthingMeters is double simulatedNorth)
@@ -162,12 +173,18 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 return 0;
             }
 
-            double signedError;
+            double signedError, tractorError = 0, preview = 0;
             bool projected = isCurve
                 ? PassiveCurvePass.TryError(nominalCurve!, track.IsClosed, tractorEasting, tractorNorthing,
-                    workEast, workNorth, distanceToTractor, out signedError)
+                    workEast, workNorth, distanceToTractor, geometry, tractorSpeedMetersPerSecond,
+                    out signedError, out tractorError, out preview)
                 : TryGetSignedTrackError(track, workEast, workNorth, out signedError);
-            if (!projected)
+            if (!isCurve && geometry.Tow > 0)
+            {
+                projected &= TryGetSignedTrackError(track, tractorEasting, tractorNorthing, out tractorError);
+                tractorError += geometry.ToolShift - selectedLineOffset;
+            }
+            if (!projected || !double.IsFinite(tractorError))
             {
                 ResetCore();
                 return 0;
@@ -183,11 +200,13 @@ public sealed class ContinuousDraftGuidance : IDisposable
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
-            // Use Twol's manual controller with its default tuning: no preview, four-second
-            // correction interval, unity gains and early correction enabled.
-            double offset = _controller.Update(fix.ReceivedUtc, targetError,
-                previewSeconds: 0, intervalSeconds: 4, tracking: 100, motion: 100,
-                acquire: 100, strength: 100, maximumOffsetMeters, earlyCorrection: true);
+            double offset = geometry.Tow > 0
+                ? _predictive.Update((fix.ReceivedUtc - _lastFixProcessedUtc).TotalSeconds,
+                    targetError, tractorError, preview, tractorSpeedMetersPerSecond, geometry,
+                    Math.Min(3, maximumOffsetMeters))
+                : _controller.Update(fix.ReceivedUtc, targetError, previewSeconds: 0,
+                    intervalSeconds: 4, tracking: 100, motion: 100, acquire: 100,
+                    strength: 100, maximumOffsetMeters, earlyCorrection: true);
             CheckLimit(fix.ReceivedUtc, offset, targetError, maximumOffsetMeters);
             _lastFixProcessedUtc = fix.ReceivedUtc;
             return offset;
@@ -226,6 +245,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private void ResetCore()
     {
         _controller.Reset();
+        _predictive.Reset();
         _atLimitSince = null;
         ActiveDraftLimitMeters = null;
         ImplementCrossTrackErrorMeters = 0;

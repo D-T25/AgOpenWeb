@@ -19,7 +19,8 @@ public static class SimulatedImplementGps
     /// </summary>
     public static ImplementGpsFix Create(DateTime receivedUtc, Position tractor,
         double tractorEasting, double tractorNorthing, double antennaForeAftMeters,
-        double antennaRightMeters, double draftOffsetMeters = DefaultDraftOffsetMeters)
+        double antennaRightMeters, double draftOffsetMeters = DefaultDraftOffsetMeters,
+        double? toolHeadingRadians = null)
     {
         if (!double.IsFinite(tractor.Heading) || !double.IsFinite(tractor.Speed)
             || !double.IsFinite(tractorEasting) || !double.IsFinite(tractorNorthing)
@@ -27,7 +28,7 @@ public static class SimulatedImplementGps
             || !double.IsFinite(draftOffsetMeters))
             throw new ArgumentOutOfRangeException(nameof(tractor), "Simulator GPS inputs must be finite.");
 
-        double heading = tractor.Heading * (Math.PI / 180.0);
+        double heading = toolHeadingRadians ?? tractor.Heading * (Math.PI / 180.0);
         double sin = Math.Sin(heading);
         double cos = Math.Cos(heading);
 
@@ -44,7 +45,7 @@ public static class SimulatedImplementGps
 
         return new ImplementGpsFix(DateTime.SpecifyKind(receivedUtc, DateTimeKind.Utc),
             tractor.Latitude, tractor.Longitude, FixQuality: 4,
-            SpeedMetersPerSecond: Math.Abs(tractor.Speed), HeadingDegrees: tractor.Heading,
+            SpeedMetersPerSecond: Math.Abs(tractor.Speed), HeadingDegrees: toolHeadingRadians.HasValue ? heading * (180 / Math.PI) : tractor.Heading,
             RollDegrees: 0, HasDualHeading: true,
             LocalEastingMeters: antennaEast, LocalNorthingMeters: antennaNorth);
     }

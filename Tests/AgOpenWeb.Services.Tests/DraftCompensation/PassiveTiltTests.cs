@@ -57,13 +57,17 @@ public sealed class PassiveTiltTests
         {
             var config = new ConfigurationStore();
             config.Tool.ImplementGpsAntennaHeight = 2.2;
+            config.Tool.DraftAggressiveness = 72;
             ToolProfileJsonService.Save(directory.FullName, "Test", config);
             config.Tool.ImplementGpsAntennaHeight = 1;
+            config.Tool.DraftAggressiveness = 30;
             Assert.That(ToolProfileJsonService.Load(directory.FullName, "Test", config), Is.True);
             Assert.That(config.Tool.ImplementGpsAntennaHeight, Is.EqualTo(2.2));
+            Assert.That(config.Tool.DraftAggressiveness, Is.EqualTo(72));
             File.WriteAllText(Path.Combine(directory.FullName, "Old.json"), """{"tool":{}}""");
             Assert.That(ToolProfileJsonService.Load(directory.FullName, "Old", config), Is.True);
             Assert.That(config.Tool.ImplementGpsAntennaHeight, Is.Zero);
+            Assert.That(config.Tool.DraftAggressiveness, Is.EqualTo(50));
         }
         finally { directory.Delete(recursive: true); }
     }

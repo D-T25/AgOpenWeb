@@ -15,6 +15,7 @@ using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.Pipeline;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Models.Timing;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
 using AgOpenWeb.Services.DraftCompensation;
@@ -756,27 +757,45 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
         bool engagedBeforeGuidance = autoSteerEngaged;
         double draftOffset = 0;
-        if (hasTrack)
+        if (hasTrack && config.Tool.ContinuousDraftEnabled)
         {
             var tool = config.Tool;
+            bool sameWay = GuidanceStep.IsHeadingSameWayOn(track!, driftedEasting, driftedNorthing, headingRad);
+            bool trailing = RigGeometry.Mount(tool) == ToolMount.Trailing;
+            var geometry = new DraftGeometry(
+                trailing ? Math.Abs(tool.TrailingHitchLength) : 0,
+                trailing ? Math.Abs(config.Vehicle.HitchLength) : 0,
+                trailing ? tool.TrailingToolToPivotLength : 0,
+                Models.Track.PassGeometry.ToolShift(tool.Offset, sameWay), sameWay,
+                tool.DraftAggressiveness, simulatorEnabled);
             double nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
-                config.ActualToolWidth - tool.Overlap, nudgeOffset,
-                Models.Track.PassGeometry.ToolShift(tool.Offset, _guidance.Working.IsHeadingSameWay));
-            bool simulateImplementGps = simulatorEnabled;
-            if (simulateImplementGps)
-                _draftGuidance.ProcessSimulatedFix(SimulatedImplementGps.Create(DateTime.UtcNow, pos,
-                    driftedEasting, driftedNorthing, tool.ImplementGpsAntennaForeAft,
-                    tool.ImplementGpsAntennaRight));
-            var nominalCurve = tool.ContinuousDraftEnabled
-                ? _guidance.NominalCurvePass(track!, passNumber, nudgeOffset,
-                    driftedEasting, driftedNorthing, headingRad)
-                : null;
+                config.ActualToolWidth - tool.Overlap, nudgeOffset);
+            bool ready = !simulatorEnabled || !trailing || (isToolReady && double.IsFinite(toolHeading)
+                && double.IsFinite(toolPos.Easting) && double.IsFinite(toolPos.Northing));
+            if (simulatorEnabled && ready)
+            {
+                // ToolPosition omits the lateral offset carried by the sections.
+                var simulated = trailing
+                    ? SimulatedImplementGps.Create(DateTime.UtcNow, pos, toolPos.Easting, toolPos.Northing,
+                        tool.ImplementGpsAntennaForeAft, tool.ImplementGpsAntennaRight,
+                        tool.Offset, toolHeading)
+                    : SimulatedImplementGps.Create(DateTime.UtcNow, pos, driftedEasting, driftedNorthing,
+                        tool.ImplementGpsAntennaForeAft, tool.ImplementGpsAntennaRight,
+                        tool.Offset + SimulatedImplementGps.DefaultDraftOffsetMeters);
+                _draftGuidance.ProcessSimulatedFix(simulated);
+            }
+            var nominalCurve = _guidance.NominalCurvePass(track!, passNumber, nudgeOffset);
             draftOffset = _draftGuidance.Update(pos.Speed, driftedEasting, driftedNorthing,
-                track!, headingPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
+                track!, headingPlane, nominalOffset, ready, autoSteerEngaged,
                 _poseStep.IsReverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
                 tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve);
+                tool.ImplementGpsAntennaHeight, nominalCurve, geometry, simulatorEnabled);
         }
+        else
+        {
+            _draftGuidance.Reset();
+        }
+
         _guidance.Run(pos, track, hasTrack, noPassOffset, driftedEasting, driftedNorthing, headingRad,
             _poseStep.IsReverse, _poseStep.Roll, _cycleCounter,
             ref passNumber, nudgeOffset, draftOffset,

@@ -457,6 +457,7 @@ window.RemoteTransport = {
             implementGpsAntennaForeAft: f64(), implementGpsAntennaRight: f64(),
             implementGpsAntennaHeight: f64(), draftMaximumOffsetMeters: f64(),
           });
+          tool.draftAggressiveness = dv.byteLength - o >= 8 ? f64() : 50;
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;
         }
