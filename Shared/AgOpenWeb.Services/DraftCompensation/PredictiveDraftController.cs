@@ -13,20 +13,28 @@ public readonly record struct DraftGeometry(double Tow, double Hitch, double Beh
 internal sealed class PredictiveDraftController
 {
     private double _filtered, _rate, _trim;
+    private double _lastError, _lastResidual, _estimate, _slow;
+    internal bool HoldingTrim { get; private set; }
+    private bool _initialized;
     public double Offset { get; private set; }
 
     public void Reset()
     {
+        HoldingTrim = _initialized = false;
+        _lastError = _lastResidual = _estimate = _slow = 0;
         _filtered = _rate = _trim = Offset = 0;
     }
 
     public double Update(double dt, double error, double tractorError, double preview,
         double speed, DraftGeometry rig, double limit)
     {
-        if (dt <= 0 || dt > 1.25)
+        if (!_initialized || dt <= 0 || dt > 1.25)
         {
             Reset();
-            _filtered = error;
+            _filtered = _lastError = error;
+            _lastResidual = tractorError - preview;
+            _estimate = _slow = Math.Clamp(error - _lastResidual, -limit, limit);
+            _initialized = true;
             return 0;
         }
 
@@ -45,21 +53,27 @@ internal sealed class PredictiveDraftController
             remaining = Math.CopySign(Math.Max(0, Math.Abs(_filtered)
                 - Math.Abs(_rate) * Math.Min(2, response * .35)), _filtered);
 
-        // The target is absolute. Do not accumulate the acquisition correction.
-        // Unfinished tractor motion also damps the slow integral term.
-        double pending = Offset - tractorError;
-        double proportional = (.25 + .9 * gain) * (1 - blend)
-            + (.25 + .65 * gain) * Math.Clamp(rig.Tow / 12, .5, 1.5) * blend;
-        double change = -(remaining + .5 * pending) * (.22 + .9 * gain)
-            * dt / response * (1 - blend);
-        if (Math.Abs(_filtered) < .003) change = 0;
-        double demand = preview + _trim - proportional * remaining;
-        double step = Math.Min(.2, (.10 + .10 * gain) * dt);
-        if (Math.Abs(demand + change) <= limit && Math.Abs(demand + change - Offset) <= step
-            || change * _trim < 0)
-            _trim = Math.Clamp(_trim + change, -limit, limit);
+        // Estimate steady draft from tool motion minus tractor displacement relative
+        // to the curve. Filter before deciding whether more trim is warranted.
+        double observed = _lastError + rig.Tow / speed * (error - _lastError) / dt - _lastResidual;
+        _lastError = error;
+        _lastResidual = tractorError - preview;
+        _estimate += (observed - _estimate) * dt / (2 + dt);
+        _slow += (_estimate - _slow) * dt / (1.2 + dt);
 
-        double target = Math.Clamp(preview + _trim - proportional * remaining, -limit, limit);
+        double predicted = _trim + _slow;
+        HoldingTrim = Math.Abs(predicted) < (HoldingTrim ? .012 : .003);
+        double step = Math.Min(.2, (.10 + .10 * gain) * dt);
+        if (!HoldingTrim && blend < 1)
+        {
+            double change = -predicted * (.6 + 1.2 * gain) * dt * (1 - blend);
+            _trim = Math.Clamp(_trim + Math.Clamp(change, -step, step), -limit, limit);
+        }
+
+        // Only the learned bias can freeze. Always follow the current curve and
+        // taper the acquisition command independently as the drill closes in.
+        double acquisition = (.25 + .65 * gain) * Math.Clamp(rig.Tow / 12, .5, 1.5) * remaining;
+        double target = Math.Clamp(preview + _trim - blend * acquisition, -limit, limit);
         Offset += Math.Clamp(target - Offset, -step, step);
         return Offset;
     }

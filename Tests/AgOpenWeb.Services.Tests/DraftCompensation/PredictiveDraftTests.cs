@@ -39,4 +39,21 @@ public sealed class PredictiveDraftTests
         controller.Reset();
         Assert.That(controller.Offset, Is.Zero);
     }
+
+    [Test]
+    public void HoldFollowsCurveAndReleasesWhenDraftChanges()
+    {
+        var c = new PredictiveDraftController();
+        var rig = new DraftGeometry(12, 0, 0, 0, true, 50, true);
+        c.Update(0, 0, 0, 0, 2, rig, 1);
+        for (int i = 0; i < 30; i++)
+            c.Update(.1, 0, i * .01, i * .01, 2, rig, 1);
+        Assert.That(c.HoldingTrim, Is.True);
+        Assert.That(c.Offset, Is.EqualTo(.29).Within(.001));
+        for (int i = 0; i < 40; i++)
+            c.Update(.1, .05, .29, .29, 2, rig, 1);
+        Assert.That(c.Offset, Is.LessThan(.27));
+        c.Reset();
+        Assert.That(c.HoldingTrim, Is.False);
+    }
 }

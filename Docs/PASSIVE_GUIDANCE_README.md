@@ -138,8 +138,11 @@ displacement from the tangent and allows 0.8 seconds for tractor response. Near 
 without enough path it falls back to feedback. This is a local approximation.
 
 One aggressiveness setting adjusts both phases. Larger errors use an absolute correction
-that tapers as the tool approaches the pass. Near the line a slow retained trim corrects
-persistent error. The response estimate includes tow length divided by speed. Corrections
+that tapers as the tool approaches the pass. Near the line the controller estimates persistent
+side draft from implement motion and tractor displacement relative to the curve.
+It holds the learned trim when predicted error falls below 3 mm and releases it at
+12 mm. The curve target continues updating during a hold. These thresholds apply
+to the filtered prediction, not a guarantee of measured accuracy. The response estimate includes tow length divided by speed. Corrections
 are limited to 0.10–0.20 m/s and the configured maximum. Changing geometry or tuning clears
 the learned state. Fixed and tank-between tools retain Twol interval feedback.
 
