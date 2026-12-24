@@ -875,6 +875,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             IsDualHeadingOffTravel = _poseStep.IsDualHeadingOffTravel,
             DualHeadingOffTravelDeg = _poseStep.DualHeadingOffTravelDeg,
             ImplementCrossTrackError = _draftGuidance.ImplementCrossTrackErrorMeters,
+            ActiveDraftLimitMeters = hasTrack && autoSteerEngaged ? _draftGuidance.ActiveDraftLimitMeters : null,
             ImplementGpsErrorValid = _draftGuidance.HasValidImplementError,
             ImplementDualAttitudeUnavailable = _draftGuidance.ImplementDualAttitudeUnavailable,
 

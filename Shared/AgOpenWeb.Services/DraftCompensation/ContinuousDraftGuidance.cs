@@ -18,6 +18,26 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
     private bool _contextReady;
+    private DateTime? _atLimitSince;
+    private double _limitDirection;
+    public double? ActiveDraftLimitMeters { get; private set; }
+
+    private void CheckLimit(DateTime now, double offset, double error, double maximum)
+    {
+        double limit = double.IsFinite(maximum) ? Math.Clamp(maximum, 0.1, 3) : 1;
+        if (Math.Abs(offset) < limit - 1e-6 || offset * error >= 0 || Math.Abs(error) < 0.02)
+        {
+            _atLimitSince = null;
+            ActiveDraftLimitMeters = null;
+            return;
+        }
+
+        if (_atLimitSince == null || _limitDirection != Math.Sign(offset)
+            || (now - _lastFixProcessedUtc).TotalSeconds > 1.25)
+            _atLimitSince = now;
+        _limitDirection = Math.Sign(offset);
+        ActiveDraftLimitMeters = (now - _atLimitSince.Value).TotalSeconds >= 2 ? limit : null;
+    }
     private TrackModel? _trackContext;
     private LocalPlane? _planeContext;
     private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
@@ -160,15 +180,17 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 return 0;
             }
 
-            _lastFixProcessedUtc = fix.ReceivedUtc;
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
             // Use Twol's manual controller with its default tuning: no preview, four-second
             // correction interval, unity gains and early correction enabled.
-            return _controller.Update(fix.ReceivedUtc, targetError,
+            double offset = _controller.Update(fix.ReceivedUtc, targetError,
                 previewSeconds: 0, intervalSeconds: 4, tracking: 100, motion: 100,
                 acquire: 100, strength: 100, maximumOffsetMeters, earlyCorrection: true);
+            CheckLimit(fix.ReceivedUtc, offset, targetError, maximumOffsetMeters);
+            _lastFixProcessedUtc = fix.ReceivedUtc;
+            return offset;
         }
     }
 
@@ -204,6 +226,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private void ResetCore()
     {
         _controller.Reset();
+        _atLimitSince = null;
+        ActiveDraftLimitMeters = null;
         ImplementCrossTrackErrorMeters = 0;
         HasValidImplementError = false;
         ImplementDualAttitudeUnavailable = false;

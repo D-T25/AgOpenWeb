@@ -47,6 +47,8 @@ public record GpsCycleResult
 
     /// <summary>Implement GPS distance from the selected pass (m; + right).</summary>
     public double ImplementCrossTrackError { get; init; }
+    /// <summary>Active passive correction limit in metres after sustained saturation.</summary>
+    public double? ActiveDraftLimitMeters { get; init; }
     /// <summary>True when a fresh, valid implement GPS fix is available.</summary>
     public bool ImplementGpsErrorValid { get; init; }
     public bool ImplementDualAttitudeUnavailable { get; init; }

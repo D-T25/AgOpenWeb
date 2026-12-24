@@ -23,6 +23,7 @@ public sealed class PassiveCurveTests
 
         public Replay() => _guide = new(_receiver, () => _now);
         public void Dispose() { _guide.Dispose(); _receiver.Dispose(); }
+        public double? ActiveLimit => _guide.ActiveDraftLimitMeters;
         public void Wait() => _now = _now.AddSeconds(2);
 
         public double Step(TrackModel track, IReadOnlyList<Vec3>? nominal, double offset, Vec3 tractor, Vec3 implement,
@@ -53,6 +54,35 @@ public sealed class PassiveCurveTests
         double step = 2 * Math.PI / 500;
         return TrackModel.FromCurve("arc", Enumerable.Range(-250, closed ? 500 : 501)
             .Select(i => Point(radius, side, i * step)).ToList(), closed);
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void LimitNoticeRequiresSustainedErrorAndClearsOnRecoveryOrDisengagement(int side)
+    {
+        using var replay = new Replay();
+        const double radius = 100;
+        var track = Circle(radius, side, false);
+        var nominal = CurveProcessing.CreateOffsetCurve(track.Points, 0);
+        var tractor = Point(radius, side, .06);
+        double Step(double error, bool enabled = true) =>
+            replay.Step(track, nominal, 0, tractor, Point(radius, side, 0, error), enabled: enabled);
+
+        for (int i = 0; i < 100; i++)
+        {
+            if (Math.Abs(Step(side)) >= 1) break;
+        }
+        Assert.That(replay.ActiveLimit, Is.Null);
+        for (int i = 0; i < 9; i++) Step(side);
+        Assert.That(replay.ActiveLimit, Is.Null);
+        Step(side);
+        Assert.That(replay.ActiveLimit, Is.EqualTo(1.0));
+        Step(0);
+        Assert.That(replay.ActiveLimit, Is.Null);
+        for (int i = 0; i < 100; i++) Step(side);
+        Assert.That(replay.ActiveLimit, Is.EqualTo(1.0));
+        Step(side, enabled: false);
+        Assert.That(replay.ActiveLimit, Is.Null);
     }
 
     [TestCase(1, 0, .4, false)]

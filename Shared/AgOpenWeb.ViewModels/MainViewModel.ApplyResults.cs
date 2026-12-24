@@ -9,6 +9,8 @@ namespace AgOpenWeb.ViewModels;
 
 public partial class MainViewModel
 {
+    private string? _passiveLimitMessage;
+
     /// <summary>
     /// Handler for <see cref="Services.Interfaces.IGpsPipelineService.CycleCompleted"/>.
     /// Marshals the result from the background thread to the UI thread for property updates.
@@ -348,6 +350,22 @@ public partial class MainViewModel
             {
                 SelectedTrack.MarkPathWorked(State.Guidance.HowManyPathsAway);
             }
+        }
+
+        // Announce once per sustained episode. Leave other notices intact on recovery.
+        if (result.ActiveDraftLimitMeters is not double limit)
+        {
+            if (_passiveLimitMessage != null && StatusMessage == _passiveLimitMessage)
+                StatusMessage = string.Empty;
+            _passiveLimitMessage = null;
+        }
+        else if (_passiveLimitMessage == null && result.StatusMessage == null
+            && result.YouTurnNotice == null && result.FarFromFieldWarning == null
+            && result.ReplacementLocalPlane == null)
+        {
+            double cm = System.Math.Abs(result.ImplementCrossTrackError) * 100;
+            _passiveLimitMessage = $"Passive steering limit reached ({limit:F2} m). Implement {cm:F1} cm off line.";
+            ReportFailure(_passiveLimitMessage);
         }
 
         // Status message (only if set — don't overwrite existing)
