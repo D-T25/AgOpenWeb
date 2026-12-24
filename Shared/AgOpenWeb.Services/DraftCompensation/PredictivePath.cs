@@ -20,6 +20,8 @@ internal sealed class PredictivePath
     private SimulatorConfig.PathSession? _session;
     private TrackModel? _track;
     private double _stationOffset, _filtered, _velocity, _preview;
+    private double _lastError, _lastResidual, _draft, _slowDraft, _elapsed;
+    private bool _holding;
     private DateTime _last;
     private int _direction, _pass;
 
@@ -46,6 +48,8 @@ internal sealed class PredictivePath
             // stored correction that no longer fits before the next update.
             _preview = Clamp(_preview, -cap, cap);
             _target = Clamp(_target, -cap, cap);
+            _draft = Clamp(_draft, -cap, cap);
+            _slowDraft = Clamp(_slowDraft, -cap, cap);
             if (dt == 0)
             {
                 preview = _preview;
@@ -90,6 +94,8 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
+            _elapsed = _draft = _slowDraft = 0;
+            _holding = false;
         }
         _last = fix;
         // A fading geometric offset signals the straight beyond a bend. Keep the
@@ -127,12 +133,37 @@ internal sealed class PredictivePath
             : 1-(lag*eb-response*ea)/(lag-response);
         double future = _filtered+_velocity*lag*(1-eb)+(previous-tractor)*fraction;
         if (!double.IsFinite(future)) return false;
+        // Estimate steady side draft from the trailing axle response. Subtract
+        // the tractor displacement that drove this interval, excluding the bend.
+        // Never accumulate a second command for motion already in progress.
+        if (dt > 0)
+        {
+            double observed = _lastError + lag*(error-_lastError)/dt - _lastResidual;
+            if (!double.IsFinite(observed)) return false;
+            _draft += (observed-_draft)*dt/(2+dt);
+            _slowDraft += (_draft-_slowDraft)*dt/(1.2+dt);
+            _elapsed += dt;
+        }
+        _lastError = error;
+        _lastResidual = tractor - feed;
+
+        // Keep calibrated acquisition for large errors and while the estimator
+        // settles. Near the pass blend toward the final error at this target.
+        double blend = Clamp((Abs(_filtered)-.08)/.52,0,1);
+        blend *= blend*(3-2*blend);
+        double weight = (1-blend)*Clamp((_elapsed-.1)/(response+lag),0,1);
+        double settled = feedback + _slowDraft;
+        _holding = Abs(settled) < (_holding ? .012 : .003);
+        double fine = _holding ? 0 : settled;
+        // Resume the faster response when the tool is escaping the pass.
+        if (_filtered*_velocity > 0 && Abs(_velocity) > .01) weight = 0;
         double demand = CopySign(Max(0,Abs(future)-.006),future);
         double gain = .45*tool.PassiveAggressiveness/100;
         // Ease off as the predicted error closes, including the motion already
         // commanded. Leave the operator's offset and slew limits unchanged.
         double scale = .40 + .85 * Clamp((Abs(future) - .015) / .045, 0, 1);
         gain *= 1 + adaptive * (scale - 1);
+        demand += weight*(fine-demand);
         // Opposing feedback can cancel the path before moving to the other side.
         double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate);
         double desired = Clamp(_preview + requested, -cap, cap);
