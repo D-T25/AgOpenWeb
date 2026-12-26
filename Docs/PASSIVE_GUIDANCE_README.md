@@ -10,6 +10,26 @@ not steer the implement directly.
 > Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
 > requires a matching live calibration. The T wheel starts and stops correction.
 
+## Fork integration test status
+
+**Four simulated steering checks failed.** Keep this feature experimental.
+The same passive course tests produced identical failures with the application
+assemblies from feature commit `9a507f6` and the integration of that commit with
+fork develop `135d365`. These are model results. No real tractor was tested.
+
+| Scenario | Measured | Required |
+|---|---:|---:|
+| Left drift, RMS working point error | 1.061 in | ≤ 1 in |
+| Keya, recovery after slope exit | 9.9 s | < 4.8 s |
+| Cytron, recovery after slope exit | 9.8 s | < 4.8 s |
+| Danfoss, recovery after slope exit | 9.5 s | < 4.8 s |
+
+The combined disturbance test stopped at its first failing route. The remaining
+routes in that test still need verification. Reproduce the course checks with
+`dotnet test Tests/AgOpenWeb.VehicleToolScenarios.Tests --filter FullyQualifiedName~PassiveCourseTests`.
+The integration run used .NET SDK 10.0.100. Recheck with the repository SDK and
+run the full contribution harnesses before proposing an upstream change.
+
 ## Quick start
 
 1. [Enable passive guidance](#enable-passive-guidance) before starting the host. Correction starts off.
