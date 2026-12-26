@@ -27,13 +27,17 @@ public class PassiveCourseTests
         Assert.That(left.Recovery, Is.EqualTo(right.Recovery));
     }
 
-    [Test]
-    public void All_disturbances_improve_and_settle_with_tractor_correction()
+    private static IEnumerable<string> DisturbanceNames =>
+        Routes.Where(r => r.Name != "Straight").Select(r => r.Name);
+
+    [TestCaseSource(nameof(DisturbanceNames))]
+    public void All_disturbances_improve_and_settle_with_tractor_correction(string name)
     {
-        foreach (var route in Routes.Where(r => r.Name != "Straight"))
+        var route = Routes.Single(r => r.Name == name);
+        var off = DriveRoute(route, false);
+        var on = DriveRoute(route, true);
+        Assert.Multiple(() =>
         {
-            var off = DriveRoute(route, false);
-            var on = DriveRoute(route, true);
             Assert.That(off.Tractor, Is.Zero, route.Name);
             Assert.That(on.Tractor, Is.Positive, route.Name);
             Assert.That(on.Rms, Is.LessThan(off.Rms), route.Name);
@@ -41,7 +45,7 @@ public class PassiveCourseTests
             Assert.That(on.Peak, Is.LessThanOrEqualTo(3), route.Name);
             Assert.That(on.Recovery, Is.Not.Null, route.Name);
             Assert.That(on, Is.EqualTo(DriveRoute(route, true)), route.Name);
-        }
+        });
     }
 
     [TestCase(4, 3, .6)]
@@ -75,17 +79,20 @@ public class PassiveCourseTests
         var route = Routes.Single(r => r.Name == "Slope reversal");
         var off = DriveRoute(route, false, motor: motor);
         var on = DriveRoute(route, true, motor: motor);
-        Assert.That(off.Tractor, Is.Zero);
-        Assert.That(on.Tractor, Is.Positive);
-        Assert.That(on.Rms, Is.LessThan(off.Rms));
-        Assert.That(on.Recovery, Is.Not.Null.And.LessThan(4.8));
-        Assert.That(on.ReversalRecovery, Is.Not.Null.And.LessThanOrEqualTo(8));
-        Assert.That(on.Peak, Is.LessThanOrEqualTo(6.5));
-        Assert.That(on.Crossings, Is.LessThanOrEqualTo(3), on.ToString());
+        Assert.Multiple(() =>
+        {
+            Assert.That(off.Tractor, Is.Zero);
+            Assert.That(on.Tractor, Is.Positive);
+            Assert.That(on.Rms, Is.LessThan(off.Rms));
+            Assert.That(on.Recovery, Is.Not.Null.And.LessThan(4.8));
+            Assert.That(on.ReversalRecovery, Is.Not.Null.And.LessThanOrEqualTo(8));
+            Assert.That(on.Peak, Is.LessThanOrEqualTo(6.5));
+            Assert.That(on.Crossings, Is.LessThanOrEqualTo(3), on.ToString());
 
-        var mirrored = DriveRoute(route with { Drift = i => -route.Drift(i) }, true, motor: motor);
-        Assert.That(mirrored.ReversalRecovery, Is.EqualTo(on.ReversalRecovery));
-        Assert.That(mirrored.Rms, Is.EqualTo(on.Rms).Within(.001));
+            var mirrored = DriveRoute(route with { Drift = i => -route.Drift(i) }, true, motor: motor);
+            Assert.That(mirrored.ReversalRecovery, Is.EqualTo(on.ReversalRecovery));
+            Assert.That(mirrored.Rms, Is.EqualTo(on.Rms).Within(.001));
+        });
     }
 
     [TestCase(4, 3)]

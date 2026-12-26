@@ -140,12 +140,19 @@ internal sealed class PredictivePath
         {
             double observed = _lastError + lag*(error-_lastError)/dt - _lastResidual;
             if (!double.IsFinite(observed)) return false;
-            _draft += (observed-_draft)*dt/(2+dt);
-            _slowDraft += (_draft-_slowDraft)*dt/(1.2+dt);
+            // Two short filters follow a change in side load before the accumulated
+            // offset drives the implement back across the line.
+            const double filterSeconds = .35;
+            _draft += (Clamp(observed,-cap,cap)-_draft)*dt/(filterSeconds+dt);
+            _slowDraft += (_draft-_slowDraft)*dt/(filterSeconds+dt);
             _elapsed += dt;
         }
         _lastError = error;
-        _lastResidual = tractor - feed;
+        // In pass order the hitch trails the pivot even on a B-to-A pass.
+        double across = (Sin(heading)*dy-Cos(heading)*dx)/len;
+        double hitchFromPivot = RigGeometry.AttachX(config.Vehicle, tool);
+        if (!double.IsFinite(hitchFromPivot)) return false;
+        _lastResidual = tractor - feed + hitchFromPivot*across;
 
         // Keep calibrated acquisition for large errors and while the estimator
         // settles. Near the pass blend toward the final error at this target.
@@ -166,6 +173,20 @@ internal sealed class PredictivePath
         demand += weight*(fine-demand);
         // Opposing feedback can cancel the path before moving to the other side.
         double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate);
+        // During a disturbance steer toward an absolute tractor position.
+        // The steady target cancels draft. Subtract the tractor's remaining
+        // displacement and one second of lateral travel to brake the return.
+        // Keep the fine hold around zero and the original large-error acquisition.
+        double displacement = tractor - feed + _slowDraft;
+        double strength = Clamp(tool.PassiveAggressiveness/100d, .5, 1.5);
+        double recoveryTarget = -_slowDraft - strength*(2*_filtered + 1.5*displacement) - speed*across;
+        double motion = Abs(_filtered) + .5*Abs(_velocity);
+        double mix = (1-blend)*Clamp((motion-.002)/.008,0,1)*Clamp((_elapsed-.1)/response,0,1);
+        // A sudden large error can precede the filtered signal. Let acquisition
+        // unwind a saturated target immediately in that case.
+        mix *= Clamp((.60-Abs(error))/.30,0,1);
+        double bounded = feedback + Clamp(recoveryTarget-feedback,-step,step);
+        requested += mix*(bounded-requested);
         double desired = Clamp(_preview + requested, -cap, cap);
         target = _target = Clamp(previous+Clamp(desired-previous,-step,step),-cap,cap);
         preview = _preview;

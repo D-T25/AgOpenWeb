@@ -12,20 +12,24 @@ not steer the implement directly.
 
 ## Fork integration test status
 
-**Four simulated steering checks failed.** Keep this feature experimental.
-The same passive course tests produced identical failures with the application
-assemblies from feature commit `9a507f6` and the integration of that commit with
-fork develop `135d365`. These are model results. No real tractor was tested.
+**Experimental. Four simulated cases still fail.** The target rate stays at
+0.20 m/s. Each disturbance runs independently with the original acceptance
+limits. Compared with fork develop at `3109bae`, left drift RMS fell from
+1.061 to 0.350 inches and S-bend RMS from 1.232 to 0.325 inches. Both drift
+directions and both curve exits pass. No tractor or GPS replay was tested.
 
-| Scenario | Measured | Required |
-|---|---:|---:|
-| Left drift, RMS working point error | 1.061 in | ≤ 1 in |
-| Keya, recovery after slope exit | 9.9 s | < 4.8 s |
-| Cytron, recovery after slope exit | 9.8 s | < 4.8 s |
-| Danfoss, recovery after slope exit | 9.5 s | < 4.8 s |
+The abrupt reversal switches the modeled side load from −16 to +16 cm.
+The reference model now peaks at 4.55 inches (previously 6.27), above the
+3-inch limit. All three motor models meet the 8-second reversal recovery
+limit but miss both the 6.5-inch peak and the under-4.8-second exit limits.
 
-The combined disturbance test stopped at its first failing route. The remaining
-routes in that test still need verification. Reproduce the course checks with
+| Motor | Peak (in) | Reversal recovery (s) | Exit before (s) | Exit now (s) |
+|---|---:|---:|---:|---:|
+| Keya | 7.68 | 6.7 | 9.9 | 5.5 |
+| Cytron | 7.72 | 6.6 | 9.8 | 5.4 |
+| Danfoss | 7.79 | 6.5 | 9.5 | 5.4 |
+
+Reproduce the course checks with
 `dotnet test Tests/AgOpenWeb.VehicleToolScenarios.Tests --filter FullyQualifiedName~PassiveCourseTests`.
 The integration run used .NET SDK 10.0.100. Recheck with the repository SDK and
 run the full contribution harnesses before proposing an upstream change.
@@ -442,7 +446,10 @@ when passive correction is unavailable.
 ## Controller behavior
 
 Predictive feedback is the sole passive controller. It estimates steady draft from the
-implement error, its rate of change and the previous tractor position. Near the pass,
+implement error, its rate of change and the previous hitch position. Two 0.35-second
+filters smooth the bounded draft estimate. During near-line disturbances,
+the target accounts for lateral tractor motion and displacement from the
+estimated steady position. As motion subsides near the pass,
 it holds fine correction below 3 mm of estimated residual and resumes above 12 mm.
 The calculated curve path can still change while fine correction holds.
 The maximum additional tractor correction is adjustable in Tool Configuration.
@@ -460,7 +467,7 @@ harness comparison and field validation remain outstanding.
 
 ### Combined offset test
 
-The simulated planter was 6 inches right of center with its antenna another 12 inches
+In the earlier baseline simulation, the planter was 6 inches right of center with its antenna another 12 inches
 right. A 6 m drawbar followed a tractor moving at 2 m/s with a modeled 1.2 s response.
 The table shows mean working-center error during the final 30 seconds with 4 inches
 of right drift. Left and right are relative to travel.
