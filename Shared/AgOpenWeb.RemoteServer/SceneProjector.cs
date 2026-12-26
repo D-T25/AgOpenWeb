@@ -21,6 +21,35 @@ public sealed class SceneProjector : System.IDisposable
     private readonly ISectionControlService _sections;
     private readonly IToolPositionService _tool;
     private readonly ConfigurationStore _config;
+
+    private SimulatorConfig.PreviewSetting CalibrationStatus()
+    {
+        var sim = _config.Simulator;
+        if (sim.Predictive is { } selection && selection.Live != sim.Enabled &&
+            ReferenceEquals(selection.Arm, _config.Tool.CapturePassiveArm()))
+        {
+            string mode = selection.Live ? "Predictive live" : "Predictive SIM";
+            string path = _config.Tool.CurveCompensation ? "calculated path" : "feedback only";
+            return new(selection.Calibration?.Seconds ?? 0, 0, $"{mode} · {path}");
+        }
+        if (!sim.Enabled)
+        {
+            var arm = _config.Tool.CapturePassiveArm();
+            if (sim.LiveTest is { } live && ReferenceEquals(live.Engagement, arm)) return live;
+            if (sim.LiveCalibration is not { } measured) return new(0, 0, "Live · Not calibrated");
+            if (!sim.LiveReady(_config)) return new(0, 0, "Live · Recalibrate for this setup");
+            return new(measured.Seconds, 0, "Live calibrated · Predictive off" +
+                $" · R/L tractor {measured.RightDriftSeconds:F2}/{measured.LeftDriftSeconds:F2} s · centered {measured.RightRecovery:F2}/{measured.LeftRecovery:F2} s");
+        }
+        if (sim.Preview is { } test) return test;
+        var saved = _config.Simulator.ForProfile(_config);
+        if (saved == null) return new(0, 0, "Not calibrated");
+        return saved.Matches(_config)
+            ? new(saved.Seconds, 0, saved.LeftDriftSeconds > 0
+                ? $"Calibrated · Right {saved.RightDriftSeconds:F2} s · Left {saved.LeftDriftSeconds:F2} s"
+                : "Single side · recalibrate for both")
+            : new(0, 0, "Recalibration recommended");
+    }
     private readonly ICoverageMapService _coverage;
     private readonly IJobService _jobs;
     private readonly IConfigurationService _configService;
@@ -50,6 +79,8 @@ public sealed class SceneProjector : System.IDisposable
     public System.Func<(double Gps, double Imu)>? HeadingChartProvider { get; set; }
     // GPS source (#157): the incoming sentence ("PANDA"/"PAOGI"/"SIM", "" before any fix)
     // and whether Dual GPS is on without a dual-antenna heading. Host-supplied.
+    public System.Func<AgOpenWeb.Services.DraftCompensation.PassiveDiagnostics>? PassiveDiagnosticsProvider { get; set; }
+    public System.Func<bool>? ImplementPositionProvider { get; set; }
     public System.Func<(string Sentence, bool DualHeadingMissing)>? GpsSourceProvider { get; set; }
     // ISOBUS task controller heartbeat (#312). Host-supplied; null while none is heard.
     public System.Func<IsobusDto?>? IsobusProvider { get; set; }
@@ -435,7 +466,10 @@ public sealed class SceneProjector : System.IDisposable
             _state.Guidance.ContourAheadM,
             _state.Guidance.ImplementCrossTrackError,
             _state.Guidance.ImplementGpsErrorValid,
-            _state.Guidance.ImplementDualAttitudeUnavailable);
+            _state.Guidance.ImplementDualAttitudeUnavailable,
+            FeatureSwitches.PassiveGuidance && (_state.Simulator.IsEnabled ? _tool.HasPosition && _config.Simulator.DrillReceiver != SimulatorConfig.ReceiverTest.Lost
+                : ImplementPositionProvider?.Invoke() == true),
+            PassiveDiagnosticsProvider?.Invoke() ?? default, (int)_config.Simulator.DrillReceiver);
     }
 
     // Top status-bar readouts (Phase 1). All state-projected: fix/age/sats from
@@ -874,8 +908,9 @@ public sealed class SceneProjector : System.IDisposable
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth,
-                t.ContinuousDraftEnabled, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight,
-                t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters),
+                FeatureSwitches.PassiveGuidance && t.ContinuousDraftEnabled, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight,
+                t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters, t.AllowPandaTilt, _config.Simulator.Drill, CalibrationStatus(),
+                t.CurveCompensation, t.PassiveAggressiveness, t.PassiveMaster),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
@@ -981,6 +1016,12 @@ public sealed class SceneProjector : System.IDisposable
                                   g.UTurnExtension, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength, mc.LookAhead })
             h = h * 31 + d.GetHashCode();
         h = h * 31 + (t.ContinuousDraftEnabled ? 1 : 0);
+        h = h * 31 + CalibrationStatus().GetHashCode();
+        h = h * 31 + (_config.Simulator.Drill?.GetHashCode() ?? 0);
+        h = h * 31 + (t.CurveCompensation ? 1 : 0);
+        h = h * 31 + t.PassiveAggressiveness;
+        h = h * 31 + (t.PassiveMaster ? 1 : 0);
+        h = h * 31 + (t.AllowPandaTilt ? 1 : 0);
         h = h * 31 + t.ImplementGpsAntennaForeAft.GetHashCode();
         h = h * 31 + t.ImplementGpsAntennaRight.GetHashCode();
         h = h * 31 + t.ImplementGpsAntennaHeight.GetHashCode();

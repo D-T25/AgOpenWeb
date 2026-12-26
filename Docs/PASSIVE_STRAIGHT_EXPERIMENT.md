@@ -1,5 +1,9 @@
 # Experimental Passive guidance on straight and curved passes
 
+> **Historical experiment.** For current receiver requirements, T-wheel operation and
+> recovery after signal loss, use the [Passive guidance guide](PASSIVE_GUIDANCE_README.md).
+> Earlier tuning and test results below describe the experimental build.
+
 Use **Tool Config → Passive** in the web UI. Continuous correction is off by default.
 It requires engaged autosteer, forward travel on a supported pass, and a recent implement
 RTK-fixed fix (UDP 9990). Supported inputs are AiO `$PANDA`/`$PAOGI` and UM982/Bynav
@@ -10,7 +14,7 @@ Enter the antenna's forward/right offsets measured from the implement's working 
 For tilt compensation, also enter the vertical difference between the antenna and that
 working point with the implement level. A height of zero leaves tilt correction off and
 preserves compatibility with older tool profiles. A nonzero height requires valid heading
-and roll from the same dual-GNSS fix (`$PAOGI`, `$KSXT`, or fixed `$HPR`). If unavailable,
+and roll from one dual-GNSS fix or an explicitly enabled [calibrated PANDA IMU](PASSIVE_GUIDANCE_README.md). If unavailable,
 Passive correction pauses and clears the learned offset; tractor guidance itself is not
 switched off. Verify mount
 orientation and the receiver's roll sign before any field use.

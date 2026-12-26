@@ -101,12 +101,53 @@ public class ToolConfig : SettingsObject
         set => Set(ref _trailingToolToPivotLength, value);
     }
 
-    private bool _continuousDraftEnabled;
+    // Saved visibility/permission only. The wheel engagement is always transient.
+    private bool _passiveMaster = true;
+    public bool PassiveMaster
+    {
+        get => _passiveMaster;
+        set
+        {
+            if (!value) ContinuousDraftEnabled = false;
+            SetProperty(ref _passiveMaster, value);
+        }
+    }
+
+    // A delayed GPS result can only disarm the engagement it observed.
+    private volatile object? _passiveArm;
+    public object? CapturePassiveArm() => _passiveArm;
     /// <summary>Enable continuous straight-pass feedback using implement GPS.</summary>
     public bool ContinuousDraftEnabled
     {
-        get => _continuousDraftEnabled;
-        set => SetProperty(ref _continuousDraftEnabled, value);
+        get => _passiveArm != null;
+        set
+        {
+            if ((value && !PassiveMaster) || value == ContinuousDraftEnabled) return;
+            _passiveArm = value ? new object() : null;
+            OnPropertyChanged(nameof(ContinuousDraftEnabled));
+        }
+    }
+
+    private int _passiveAggressiveness = 100;
+    public int PassiveAggressiveness
+    {
+        get => _passiveAggressiveness;
+        set => Set(ref _passiveAggressiveness, value);
+    }
+
+    private bool _curveCompensation;
+    public bool CurveCompensation
+    {
+        get => _curveCompensation;
+        set => SetProperty(ref _curveCompensation, value);
+    }
+
+    private bool _allowPandaTilt;
+    /// <summary>Use a calibrated implement IMU for tilt projection.</summary>
+    public bool AllowPandaTilt
+    {
+        get => _allowPandaTilt;
+        set => SetProperty(ref _allowPandaTilt, value);
     }
 
     // Antenna location measured from the implement's working point.
@@ -114,14 +155,14 @@ public class ToolConfig : SettingsObject
     public double ImplementGpsAntennaForeAft
     {
         get => _implementGpsAntennaForeAft;
-        set => SetProperty(ref _implementGpsAntennaForeAft, Math.Clamp(value, -20, 20));
+        set => Set(ref _implementGpsAntennaForeAft, value);
     }
 
     private double _implementGpsAntennaRight;
     public double ImplementGpsAntennaRight
     {
         get => _implementGpsAntennaRight;
-        set => SetProperty(ref _implementGpsAntennaRight, Math.Clamp(value, -10, 10));
+        set => Set(ref _implementGpsAntennaRight, value);
     }
 
     private double _implementGpsAntennaHeight;
@@ -129,7 +170,7 @@ public class ToolConfig : SettingsObject
     public double ImplementGpsAntennaHeight
     {
         get => _implementGpsAntennaHeight;
-        set => SetProperty(ref _implementGpsAntennaHeight, double.IsFinite(value) ? Math.Clamp(value, 0, 10) : 0);
+        set => Set(ref _implementGpsAntennaHeight, value);
     }
 
     private double _draftMaximumOffsetMeters = 1.0;
@@ -137,7 +178,7 @@ public class ToolConfig : SettingsObject
     public double DraftMaximumOffsetMeters
     {
         get => _draftMaximumOffsetMeters;
-        set => SetProperty(ref _draftMaximumOffsetMeters, Math.Clamp(value, 0.1, 3.0));
+        set => Set(ref _draftMaximumOffsetMeters, value);
     }
 
     // ISO 11783 hitch/coupling type code (-1 = not available, 0 = unknown/default,

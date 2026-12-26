@@ -7,6 +7,8 @@ using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.DraftCompensation;
+using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Services.Pipeline;
 using NUnit.Framework;
 using TrackModel = AgOpenWeb.Models.Track.Track;
 
@@ -21,6 +23,7 @@ public sealed class PassiveCurveTests
         private readonly LocalPlane _plane = new(new Wgs84(48.4, -97.5), new SharedFieldProperties());
         private readonly ContinuousDraftGuidance _guide;
 
+        private readonly PredictiveReplay _predictor = new();
         public Replay() => _guide = new(_receiver, () => _now);
         public void Dispose() { _guide.Dispose(); _receiver.Dispose(); }
         public void Wait() => _now = _now.AddSeconds(2);
@@ -39,8 +42,8 @@ public sealed class PassiveCurveTests
                 _receiver.ProcessDatagram(Encoding.ASCII.GetBytes("$" + body + $"*{check:X2}"), _now);
                 Assert.That(_receiver.LatestFix?.ReceivedUtc, Is.EqualTo(_now));
             }
-            return _guide.Update(2.5, tractor.Easting, tractor.Northing, track, _plane,
-                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal);
+            return _predictor.Step(_guide, track, _guide.Update(2.5, tractor.Easting, tractor.Northing, track, _plane,
+                offset, enabled, true, reverse, turn, 0, 0, 1, nominalCurve: nominal), tractor, offset, nominal);
         }
     }
 
@@ -53,6 +56,30 @@ public sealed class PassiveCurveTests
         double step = 2 * Math.PI / 500;
         return TrackModel.FromCurve("arc", Enumerable.Range(-250, closed ? 500 : 501)
             .Select(i => Point(radius, side, i * step)).ToList(), closed);
+    }
+
+    [TestCase(0.0)]
+    [TestCase(2.0)]
+    public void OpenCurveUsesFixedToolPassThroughEntryWithSideOffset(double nudge)
+    {
+        var config = new ConfigurationStore();
+        config.Tool.Offset = .7;
+        var step = new GuidanceStep(config, null!, null!, null!, null!);
+        var track = TrackModel.FromCurve("entry", Enumerable.Range(0, 81)
+            .Select(i => Point(120, 1, i / 120.0)).ToList(), false);
+        track.NoPassOffset = true;
+        var path = step.NominalCurvePass(track, 0, nudge)!;
+        Assert.That(path[0].Northing, Is.LessThan(-10));
+        Assert.That(path.Min(p => Math.Abs(p.Easting - nudge) + Math.Abs(p.Northing)), Is.LessThan(.1));
+        config.Tool.Offset = -.7;
+        Assert.That(step.NominalCurvePass(track, 0, nudge), Is.SameAs(path));
+        using var replay = new Replay();
+        var tractor = Point(120, 1, .2, nudge);
+        var implement = Point(120, 1, .15, nudge + .35);
+        double correction = 0;
+        for (int i = 0; i < 35; i++) correction = replay.Step(track, path, nudge, tractor, implement);
+        Assert.That(correction, Is.LessThan(0));
+        Assert.That(step.NominalCurvePass(track, 0, nudge), Is.SameAs(path));
     }
 
     [TestCase(1, 0, .4, false)]

@@ -41,6 +41,19 @@ public class SteerBarErrorTests
     }
 
     [Test]
+    public void SceneProjectorAppendsRecordingStateOnlyWhenUsed()
+    {
+        var projector = Make(0).Projector;
+        var plain = WireCodec.EncodeTick(projector.BuildTick(1));
+        const string message = "Recording · 10 fixes";
+        projector.PassiveDiagnosticsProvider = () => new(0, 0, 0, -1, null, 0, message, true);
+        var frame = WireCodec.EncodeTick(projector.BuildTick(1));
+        using var reader = new BinaryReader(new MemoryStream(frame, plain.Length, frame.Length - plain.Length));
+        Assert.That(reader.ReadBoolean(), Is.True);
+        Assert.That(System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32())), Is.EqualTo(message));
+    }
+
+    [Test]
     public void OnTheSimulator_TheBarIsTheSimulatorsWheels_NotTheIdleModulesSensor()
     {
         // The module's sensor reads its own wheel, standing at 15° (status 0: it is not steering).

@@ -4,6 +4,7 @@
 
 using System.Linq;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Services.DraftCompensation;
 
 namespace AgOpenWeb.ViewModels;
 
@@ -26,6 +27,8 @@ public partial class MainViewModel
     public void ApplyGpsCycleResult(GpsCycleResult result)
     {
         AssertHostLoop();
+        if (PassiveHost.ApplyChange(ConfigStore, _configurationService, result.PassiveChange) is { } error)
+            ReportFailure(error);
         // PERF-05 Phase 2a. Cycle = one ApplyGpsCycleResult invocation on
         // the UI thread (one per GpsCycleCompleted dispatch from the
         // background pipeline). Captures everything from GpsDataRecorder

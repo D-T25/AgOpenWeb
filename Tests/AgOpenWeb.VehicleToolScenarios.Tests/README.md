@@ -164,3 +164,68 @@ the harness; `VT_SLOPE`, `VT_GPS` and `VT_IMU` pick the slope and the receiver.
 Ground the machine slides on, a steering wheel angle sensor and its calibration (the steer
 wizard's job), GPS noise and RTK float, curves and U-turns under AutoSteer. The passes are
 straight; the headland turn is driven by hand.
+
+## Passive guidance course
+
+The careful operator includes deterministic service-level jobs. Use the
+[harness host](../../Tools/harness-runner/README.md) with UDP 9999 and 8888 free.
+Keep the port guard in place. For a focused course check on that host, run from
+the repository root with .NET 10 and Bash. For local development use the
+[service tests](../../Docs/TESTING.md#passive-guidance-checks).
+
+```sh
+AGOPENWEB_SCENARIO_OPERATOR=careful AGOPENWEB_SCENARIO_ONLY=Passive \
+AGOPENWEB_SCENARIO_REPORT="$PWD/passive-course.md" \
+dotnet test Tests/AgOpenWeb.VehicleToolScenarios.Tests -c Release \
+  --filter 'FullyQualifiedName~VehicleToolScenarioTests|FullyQualifiedName~PassiveCourseTests'
+```
+
+For one job use its label, e.g. `Passive Left exit`, and the scenario fixture alone.
+Each pair uses the same 30 m approach, 120 m challenge and 80 m runout.
+The tractor follows the fixed pass with a 1.2 s first-order response to the production
+passive offset. A rigid 6 m drawbar follows it. Side slip approximates 16 cm steady
+drift and reverses halfway in the reversal case. Bends have 60 m radius and the S
+varies continuously down to 45 m radius. At 10 Hz, the course measures the work
+point against the original path independently of the controller. The exit clock
+starts at the tractor's exit. Crossings include commanded changes of direction,
+so a crossing alone does not establish hunting.
+
+Compare the same rows across revisions. PASSIVE-TRACKING flags loss of improvement
+or departure from center. PASSIVE-EXIT flags failure to settle. One-inch straight
+and two-inch curve RMS goals are exploratory. Neither the synthetic slip model
+nor this test of the passive service covers live receiver transport, hydraulic
+steering, or real terrain. The full vehicle drives remain separate.
+
+The deterministic reference jobs also emit PASSIVE-COURSE above 1 inch RMS
+or 3 inches peak. These regression limits apply to this simulated rig only.
+The additional unit cases vary tow length, speed and tractor response and
+verify fallback to ordinary feedback during receiver delay or noise.
+
+### Steering motor trials
+
+The twelve extra AB jobs run the same approach, challenge and exit with a Puma
+and the existing TruthMachine bicycle model. Keya, Cytron and Danfoss use the
+harness's assumed rates and lags. A 4.5 m pure pursuit target drives the wheels
+at 10 Hz, with ten integration steps per fix. The drill follows the hitch pin.
+Side slip is applied at the tool axle. A reversal changes the applied load
+immediately, so inspect the transient peak and recovery alongside RMS.
+PASSIVE-HUNTING flags more than three crossings of the half-inch deadband.
+
+Use `AGOPENWEB_SCENARIO_ONLY="Passive danfoss"` for one motor. These tests use
+the production passive service with a test steering law. They do not run the
+complete tractor guidance pipeline or claim field accuracy for any named motor.
+
+### Settling time
+
+The reversal job times two distinct events. At the midpoint of the applied load,
+the direction switches. **Reversal** is the time from that switch until the
+implement stays within one inch through the rest of the loaded pass. **Release**
+starts when the load is removed and runs until the implement stays inside that
+same band through the finish. Both require at least two seconds in the band.
+A zero means the implement stayed inside the band throughout the interval.
+A dash means the event did not occur. Unsettled means it did not meet the rule.
+
+For the reference reversal jobs, PASSIVE-RECOVERY flags over eight seconds
+after a switch or at least 4.8 seconds after release. The unit tests also check
+the opposite slope direction and extra hydraulic steering cases with 4 m and
+9 m drawbars. The thresholds apply to these repeatable simulations.

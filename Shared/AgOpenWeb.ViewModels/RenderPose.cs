@@ -150,8 +150,9 @@ public sealed class RenderPose
                 hitchE, hitchN, _toolPositionService.TankPosition.Heading, toolHeading, tool);
         }
 
-        // No lateral offset: the section spans the map draws from this point carry it,
-        // as in ToolPositionService (#446).
+        // Reprojection starts from the hitch. Carry over the working point's
+        // translation once. The configured offset is already in the section spans.
+        _toolPositionService.ProjectWorkingPoint(ref toolE, ref toolN);
 
         _mapService.SetAllPositions(
             p.Position.Easting, p.Position.Northing, p.Heading,

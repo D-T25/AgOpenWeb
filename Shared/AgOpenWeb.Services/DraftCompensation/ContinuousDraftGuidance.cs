@@ -9,20 +9,21 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 
 namespace AgOpenWeb.Services.DraftCompensation;
 
-/// <summary>Owns implement-GPS acquisition and continuous pass correction.</summary>
+/// <summary>Owns implement-GPS acquisition and implement error measurement.</summary>
 public sealed class ContinuousDraftGuidance : IDisposable
 {
     private readonly object _gate = new();
-    private readonly TwolPassiveController _controller = new();
     private readonly ImplementGpsUdpReceiver _receiver;
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
-    private bool _contextReady;
+    internal DateTime ProcessedUtc => _lastFixProcessedUtc;
+    private bool _monitorOnly, _contextReady, _usingPandaTilt, _usingSimulator;
     private TrackModel? _trackContext;
     private LocalPlane? _planeContext;
     private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
 
     /// <summary>Latest implement distance from the selected pass, in metres (+ right).</summary>
+    internal int ProjectedSegment { get; private set; } = -1;
     public double ImplementCrossTrackErrorMeters { get; private set; }
     /// <summary>True while the latest implement fix can be used for live guidance.</summary>
     public bool HasValidImplementError { get; private set; }
@@ -36,6 +37,45 @@ public sealed class ContinuousDraftGuidance : IDisposable
         _utcNow = utcNow;
     }
 
+    private object? _watchedArm, _trippedArm;
+    internal bool PassiveTripped { get; private set; }
+
+    internal bool CheckLiveSignal(AgOpenWeb.Models.Configuration.ToolConfig tool, bool simulation, object? arm)
+    {
+        if (arm == null || simulation)
+        {
+            _watchedArm = null;
+            if (simulation) PassiveTripped = false;
+            return arm != null && !ReferenceEquals(arm, _trippedArm);
+        }
+        // A recovered receiver cannot reactivate the same engagement while the host is busy.
+        if (ReferenceEquals(arm, _trippedArm)) return false;
+        bool interrupted = _receiver.TakeInterruption();
+        var fix = _receiver.LatestFix;
+        bool healthy = fix != null && fix.FixQuality == 4 && !fix.ImuUnavailable
+            && fix.PaogiDualAttitudeValid != false
+            && (_utcNow() - fix.ReceivedUtc).TotalSeconds is >= -.2 and <= 1.25
+            && ImplementWorkingPoint.TryProject(0, 0, tool.ImplementGpsAntennaForeAft,
+                tool.ImplementGpsAntennaRight, tool.ImplementGpsAntennaHeight,
+                fix.HeadingDegrees, fix.RollDegrees, fix.HasDualHeading || (fix.IsPanda && tool.AllowPandaTilt),
+                out _, out _);
+        PassiveTripped = !healthy || (ReferenceEquals(_watchedArm, arm) && interrupted);
+        if (PassiveTripped)
+        {
+            _trippedArm = arm;
+            Reset();
+        }
+        else _watchedArm = arm;
+        return !PassiveTripped;
+    }
+
+    // A position can be displayed while stationary, without RTK or usable attitude.
+    // Sample at broadcast time so the marker expires even if tractor fixes stop.
+    internal ImplementGpsFix? ObservedFix { get; private set; }
+    internal ImplementGpsFix? LiveFix => _receiver.LatestFix;
+    public bool HasFreshPosition => _receiver.LatestFix is { FixQuality: >= 1 and <= 5 } fix
+        && (_utcNow() - fix.ReceivedUtc).TotalSeconds is >= -.2 and <= 1.25;
+
     public string StartupError => _receiver.StartupError;
 
     public void Start() => _receiver.Start();
@@ -43,9 +83,6 @@ public sealed class ContinuousDraftGuidance : IDisposable
     /// <summary>Accept a fix datagram handed off by the shared tractor GPS socket.</summary>
     public void ProcessDatagram(ReadOnlySpan<byte> packet, DateTime receivedUtc)
         => _receiver.ProcessDatagram(packet, receivedUtc);
-
-    /// <summary>Feed a synthetic implement position for the built-in tractor simulator.</summary>
-    public void ProcessSimulatedFix(ImplementGpsFix fix) => _receiver.ProcessSimulatedFix(fix);
 
     public void Stop()
     {
@@ -62,17 +99,20 @@ public sealed class ContinuousDraftGuidance : IDisposable
         TrackModel track, LocalPlane? localPlane, double selectedLineOffset,
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
-        double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null)
+        double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null,
+        bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null, bool monitorOnly = false)
     {
-        ImplementGpsFix? fix = _receiver.LatestFix;
+        ImplementGpsFix? fix = simulatedFix ?? _receiver.LatestFix;
+        ObservedFix = fix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
         bool isCurve = PassiveCurvePass.Supports(track) && nominalCurve is { Count: >= 3 };
-        bool eligible = enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn
-            && localPlane != null && fix != null && fix.FixQuality == 4
+        bool eligible = enabled && (track.IsABLine || isCurve)
+            && (monitorOnly || (autoSteerEngaged && !reversing && !inTurn))
+            && localPlane != null && fix != null && (monitorOnly ? fix.FixQuality is >= 1 and <= 5 : fix.FixQuality == 4) && !fix.ImuUnavailable
             && double.IsFinite(antennaForeAftMeters) && double.IsFinite(antennaRightMeters)
             && double.IsFinite(antennaHeightMeters) && antennaHeightMeters >= 0
             && fixAge >= -0.2 && fixAge <= 1.25
-            && tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7
+            && (monitorOnly || (tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7))
             && track.Points.Count >= 2;
 
         lock (_gate)
@@ -90,8 +130,10 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 return 0;
             }
 
+            bool usePandaTilt = antennaHeightMeters > 0 && allowPandaTilt && fix.IsPanda;
             bool changed = _contextReady
-                && (!ReferenceEquals(_trackContext, track)
+                && (_monitorOnly != monitorOnly || _usingSimulator != (simulatedFix != null) || _usingPandaTilt != usePandaTilt
+                    || !ReferenceEquals(_trackContext, track)
                     || !ReferenceEquals(_planeContext, localPlane)
                     || Math.Abs(_lineOffsetContext - selectedLineOffset) > 1e-9
                     || Math.Abs(_foreAftContext - antennaForeAftMeters) > 1e-9
@@ -101,6 +143,9 @@ public sealed class ContinuousDraftGuidance : IDisposable
             if (changed) ResetCore();
             if (!_contextReady)
             {
+                _monitorOnly = monitorOnly;
+                _usingSimulator = simulatedFix != null;
+                _usingPandaTilt = usePandaTilt;
                 _trackContext = track;
                 _planeContext = localPlane;
                 _lineOffsetContext = selectedLineOffset;
@@ -111,7 +156,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 _contextReady = true;
             }
 
-            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return _controller.OffsetMeters;
+            ProjectedSegment = -1;
+            if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return 0;
 
             double workEast, workNorth;
             if (fix.LocalEastingMeters is double simulatedEast && fix.LocalNorthingMeters is double simulatedNorth)
@@ -127,7 +173,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
             if (!ImplementWorkingPoint.TryProject(workEast, workNorth, antennaForeAftMeters,
                     antennaRightMeters, antennaHeightMeters, fix.HeadingDegrees, fix.RollDegrees,
-                    fix.HasDualHeading, out workEast, out workNorth))
+                    fix.HasDualHeading || usePandaTilt, out workEast, out workNorth))
             {
                 ResetCore();
                 return 0;
@@ -143,9 +189,10 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
 
             double signedError;
+            int segment = -1;
             bool projected = isCurve
                 ? PassiveCurvePass.TryError(nominalCurve!, track.IsClosed, tractorEasting, tractorNorthing,
-                    workEast, workNorth, distanceToTractor, out signedError)
+                    workEast, workNorth, distanceToTractor, out signedError, out segment)
                 : TryGetSignedTrackError(track, workEast, workNorth, out signedError);
             if (!projected)
             {
@@ -153,6 +200,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 return 0;
             }
 
+            ProjectedSegment = segment;
             double targetError = isCurve ? signedError : signedError - selectedLineOffset;
             if (!double.IsFinite(targetError))
             {
@@ -164,11 +212,8 @@ public sealed class ContinuousDraftGuidance : IDisposable
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
-            // Use Twol's manual controller with its default tuning: no preview, four-second
-            // correction interval, unity gains and early correction enabled.
-            return _controller.Update(fix.ReceivedUtc, targetError,
-                previewSeconds: 0, intervalSeconds: 4, tracking: 100, motion: 100,
-                acquire: 100, strength: 100, maximumOffsetMeters, earlyCorrection: true);
+            // Only an armed PredictivePath or explicit calibration may move the target.
+            return 0;
         }
     }
 
@@ -203,7 +248,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
     private void ResetCore()
     {
-        _controller.Reset();
+        ProjectedSegment = -1;
         ImplementCrossTrackErrorMeters = 0;
         HasValidImplementError = false;
         ImplementDualAttitudeUnavailable = false;

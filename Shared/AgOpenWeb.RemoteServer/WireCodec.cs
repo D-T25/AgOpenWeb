@@ -503,6 +503,16 @@ public static class WireCodec
         w.Write(t.ImplementGpsAntennaRight);
         w.Write(t.ImplementGpsAntennaHeight);
         w.Write(t.DraftMaximumOffsetMeters);
+        DB(t.AllowPandaTilt);
+        w.Write(t.Drill?.BiasCm ?? 0);
+        w.Write(t.Drill?.WaveCm ?? 0);
+        w.Write(t.Drill?.PeriodMeters ?? 80);
+        w.Write(t.Drill?.ResponseSeconds ?? 0);
+        w.Write(t.Preview?.Seconds ?? 0);
+        WriteStr(w, t.Preview?.Status ?? "Off");
+        DB(t.CurveCompensation);
+        w.Write(t.PassiveAggressiveness);
+        DB(t.PassiveMaster);
         return ms.ToArray();
     }
 
@@ -721,6 +731,19 @@ public static class WireCodec
         w.Write((float)t.ImplementCrossTrackError); // implement GPS cross-track error (m, +right)
         w.Write((byte)(t.ImplementGpsErrorValid ? 1 : 0));
         w.Write((byte)(t.ImplementDualAttitudeUnavailable ? 1 : 0));
+        w.Write((byte)(t.ImplementPositionAvailable ? 1 : 0));
+        w.Write((float)t.Passive.Feedback);
+        w.Write((float)t.Passive.Prediction);
+        w.Write((float)t.Passive.Target);
+        w.Write((float)t.Passive.AgeMs);
+        w.Write((float)(t.Passive.Roll ?? double.NaN));
+        w.Write((float)t.Passive.ElapsedMs);
+        w.Write((byte)t.ReceiverTest);
+        if (!string.IsNullOrEmpty(t.Passive.RecordingStatus))
+        {
+            w.Write(t.Passive.Recording);
+            WriteStr(w, t.Passive.RecordingStatus);
+        }
         return ms.ToArray();
     }
 

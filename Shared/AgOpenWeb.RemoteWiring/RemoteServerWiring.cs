@@ -121,6 +121,21 @@ public static partial class RemoteServerWiring
                                     vm.IsSimulatorPanelVisible = ps.State.SimulatorPanelVisible;
                                     return;
                                 }
+                                case "passive.record":
+                                    services.GetService<AgOpenWeb.Services.DraftCompensation.PassiveGuidanceService>()?.Recorder.Command(arg);
+                                    return;
+                                case "passive.response":
+                                    if (arg == "off")
+                                        AgOpenWeb.Services.DraftCompensation.PassiveHost.WheelOff(commandStore);
+                                    else if (!vm.IsSimulatorEnabled && arg is "wheel" or "measure")
+                                        AgOpenWeb.Services.DraftCompensation.PassiveHost.LiveCommand(commandStore, arg);
+                                    return;
+                                case "sim.receiver":
+                                case "sim.preview":
+                                case "sim.drill":
+                                    AgOpenWeb.Services.DraftCompensation.PassiveHost.ApplyDrillCommand(commandStore,
+                                        vm.IsSimulatorEnabled, vm.IsSimulatorDrivingSteering, cmd, arg);
+                                    return;
                                 case "sim.setSteer":
                                     if (FiniteNumber(arg, out var deg))
                                         vm.SimulatorSteerAngle = deg;
@@ -1061,6 +1076,9 @@ public static partial class RemoteServerWiring
                     // Dual on: the heading stage falls back to the single-antenna heading).
                     var gpsSvc = services.GetRequiredService<AgOpenWeb.Services.Interfaces.IGpsService>();
                     var steerForLabel = services.GetRequiredService<AgOpenWeb.Services.Interfaces.IAutoSteerService>();
+                    var implementPipeline = services.GetRequiredService<IGpsPipelineService>();
+                    server.PassiveDiagnosticsProvider = () => implementPipeline.PassiveDiagnostics;
+                    server.ImplementPositionProvider = () => implementPipeline.HasImplementPosition;
                     server.GpsSourceProvider = () =>
                     {
                         var sentence = gpsSvc.CurrentData?.SentenceType switch

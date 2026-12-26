@@ -18,8 +18,21 @@ autosteer.ackermann
 
 autosteer.acquireFactor
   writes   GuidanceConfig.GoalPointAcquireFactor
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.BuildAutoSteer -> AcquireFactor
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   js       acquireFactor: used by no script; shown in index.html
   save     ProfileJsonServiceV1, VehicleProfileJsonService
@@ -37,7 +50,7 @@ autosteer.cmPerPixel
   writes   AutoSteerConfig.CmPerPixel
   page     SceneProjector.BuildAutoSteer -> CmPerPixel
   page     SceneProjector.ConfigFingerprint
-  js       cmPerPixel: card-pane.js, map-layers.js; shown in settings-panels.js
+  js       cmPerPixel: card-pane.js, map-layers.js, overlays.js; shown in settings-panels.js
   save     ConfigurationService
 
 autosteer.countsPerDegree
@@ -182,12 +195,25 @@ autosteer.invertWas
 autosteer.isStanleyMode
   writes   GuidanceConfig.IsPurePursuit
   app      ContourStep.ContourParamsFor  (via GuidanceConfig.IsStanley)
+  app      DrillCalibration.Request  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
   app      GuidanceStep.CalculateDisplayGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.CalculateTrackGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.CalculateYouTurnGuidance  (via GuidanceConfig.IsStanley)
   app      GuidanceStep.Run  (via GuidanceConfig.IsStanley)
+  app      PassiveCalibrationStore.Save  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      SteeringGainsStepViewModel.OnEntering  (via GuidanceConfig.IsStanley)
   page     SceneProjector.BuildAutoSteer -> IsStanleyMode  (via GuidanceConfig.IsStanley)
+  page     SceneProjector.CalibrationStatus  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint  (via GuidanceConfig.IsStanley)
   js       isStanleyMode: wizards.js; shown in config-panels.js
   save     ProfileJsonServiceV1, VehicleProfileJsonService
@@ -203,7 +229,7 @@ autosteer.lineWidth
   writes   AutoSteerConfig.LineWidth
   page     SceneProjector.BuildAutoSteer -> LineWidth
   page     SceneProjector.ConfigFingerprint
-  js       lineWidth: hud-tools.js, map-draw.js, vt.js; shown in index.html
+  js       lineWidth: hud-tools.js, map-draw.js, sim-bar.js, vt.js; shown in index.html
   save     ConfigurationService
 
 autosteer.manualTurnsEnabled
@@ -364,8 +390,21 @@ autosteer.sideHillCompensation
 
 autosteer.speedFactor
   writes   GuidanceConfig.GoalPointLookAheadMult
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.BuildAutoSteer -> SpeedFactor
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   js       speedFactor: used by no script; shown in index.html
   save     ProfileJsonServiceV1, VehicleProfileJsonService
@@ -373,12 +412,25 @@ autosteer.speedFactor
 autosteer.stanleyAggressiveness
   writes   GuidanceConfig.StanleyDistanceErrorGain
   app      ContourStep.ContourParamsFor
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GuidanceStep.CalculateDisplayGuidance
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      SteeringGainsStepViewModel.OnEntering
   app      SteeringGainsStepViewModel.ReloadFromStore
   page     SceneProjector.BuildAutoSteer -> StanleyAggressiveness
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       stanleyAggressiveness: used by no script; shown in index.html
@@ -387,10 +439,23 @@ autosteer.stanleyAggressiveness
 autosteer.stanleyOvershootReduction
   writes   GuidanceConfig.StanleyHeadingErrorGain
   app      ContourStep.ContourParamsFor
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GuidanceStep.CalculateDisplayGuidance
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.BuildAutoSteer -> StanleyOvershootReduction
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       stanleyOvershootReduction: used by no script; shown in index.html
@@ -414,10 +479,23 @@ autosteer.steerInReverse
 
 autosteer.steerResponseHold
   writes   GuidanceConfig.GoalPointLookAheadHold
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GoalLookAheadDistance.For
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      SteeringGainsStepViewModel.OnEntering
   app      SteeringGainsStepViewModel.ReloadFromStore
   page     SceneProjector.BuildAutoSteer -> SteerResponseHold
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       steerResponseHold: wizards.js; shown in index.html
@@ -969,13 +1047,31 @@ roll.setZero
   js       rollZero: hud-tools.js, left-nav.js, wizards.js; shown in index.html, settings-panels.js
   save     VehicleProfileJsonService
 
-tool.continuousDraftEnabled
-  writes   ToolConfig.ContinuousDraftEnabled
-  app      GpsPipelineService.RunCycle
-  page     SceneProjector.BuildConfig -> ContinuousDraftEnabled
+tool.allowPandaTilt
+  writes   ToolConfig.AllowPandaTilt
+  app      ContinuousDraftGuidance.CheckLiveSignal
+  app      PassiveGuidanceService.Update
+  app      PassiveHost.SelectPredictive
+  page     SceneProjector.BuildConfig -> AllowPandaTilt
   page     SceneProjector.ConfigFingerprint
-  js       continuousDraftEnabled: control.js, map-layers.js, overlays.js; shown in index.html
+  js       allowPandaTilt: not decoded by transport.js under this name
   save     ToolProfileJsonService
+
+tool.continuousDraftEnabled
+  writes   SimulatorConfig.LiveArm, SimulatorConfig.LiveTest, SimulatorConfig.Predictive, ToolConfig.ContinuousDraftEnabled
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
+  app      PassiveHost.ApplyChange
+  app      PassiveHost.ApplyChange  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
+  app      PassiveHost.LiveCommand
+  app      PassiveHost.LiveCommand  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
+  app      PassiveHost.SelectPredictive  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
+  page     SceneProjector.BuildConfig
+  page     SceneProjector.CalibrationStatus
+  page     SceneProjector.CalibrationStatus  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
+  page     SceneProjector.ConfigFingerprint
+  routing  RemoteServerWiring.ApplyConfigSet
 
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
@@ -986,6 +1082,19 @@ tool.coverageMargin
   report   DebugDumpService.BuildConfigSnapshot
   js       coverageMargin: used by no script; shown in index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
+
+tool.curveCompensation
+  writes   SimulatorConfig.LiveArm, ToolConfig.CurveCompensation
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PassiveHost.LiveCommand
+  app      PredictivePath.TryStep
+  page     SceneProjector.BuildConfig -> CurveCompensation
+  page     SceneProjector.CalibrationStatus
+  page     SceneProjector.ConfigFingerprint
+  routing  RemoteServerWiring.ApplyConfigSet
+  js       curveCompensation: control.js; shown in index.html
+  save     ToolProfileJsonService
 
 tool.defaultSectionWidth
   writes   ToolConfig.DefaultSectionWidth, ToolConfig.SectionWidths
@@ -1053,6 +1162,8 @@ tool.defaultSectionWidth
   app      ModuleCommunicationService.CheckRemoteSwitches  (via ConfigurationStore.NumSections)
   app      PassEnds.RigSides  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PassiveGuidanceService.Update  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PassiveGuidanceService.Update  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1130,10 +1241,12 @@ tool.defaultSectionWidth
 
 tool.draftMaximumOffsetMeters
   writes   ToolConfig.DraftMaximumOffsetMeters
-  app      GpsPipelineService.RunCycle
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> DraftMaximumOffsetMeters
   page     SceneProjector.ConfigFingerprint
-  js       draftMaximumOffsetMeters: used by no script; shown in index.html
+  js       draftMaximumOffsetMeters: control.js; shown in index.html
   save     ToolProfileJsonService
 
 tool.hitchType
@@ -1147,15 +1260,22 @@ tool.hitchType
 
 tool.implementGpsAntennaForeAft
   writes   ToolConfig.ImplementGpsAntennaForeAft
-  app      GpsPipelineService.RunCycle
+  app      ContinuousDraftGuidance.CheckLiveSignal
+  app      ImplementGpsSimulator.Sample
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaForeAft
   page     SceneProjector.ConfigFingerprint
-  js       implementGpsAntennaForeAft: used by no script; shown in index.html
+  js       implementGpsAntennaForeAft: map-layers.js; shown in index.html
   save     ToolProfileJsonService
 
 tool.implementGpsAntennaHeight
   writes   ToolConfig.ImplementGpsAntennaHeight
-  app      GpsPipelineService.RunCycle
+  app      ContinuousDraftGuidance.CheckLiveSignal
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaHeight
   page     SceneProjector.ConfigFingerprint
   js       implementGpsAntennaHeight: used by no script; shown in index.html
@@ -1163,10 +1283,14 @@ tool.implementGpsAntennaHeight
 
 tool.implementGpsAntennaRight
   writes   ToolConfig.ImplementGpsAntennaRight
-  app      GpsPipelineService.RunCycle
+  app      ContinuousDraftGuidance.CheckLiveSignal
+  app      ImplementGpsSimulator.Sample
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PassiveHost.SelectPredictive
   page     SceneProjector.BuildConfig -> ImplementGpsAntennaRight
   page     SceneProjector.ConfigFingerprint
-  js       implementGpsAntennaRight: used by no script; shown in index.html
+  js       implementGpsAntennaRight: map-layers.js; shown in index.html
   save     ToolProfileJsonService
 
 tool.isHeadlandSectionControl
@@ -1259,7 +1383,7 @@ tool.length
   app      YouTurnCreationService.CreateTurnPath
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
-  js       length: app-menu.js, card-pane.js, core.js, field-builder.js, fields.js, frame.js, hud-tools.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, skia-setup.js, tracks.js, vt.js, web-cards.js; shown in cfg-controls.js, index.html
+  js       length: app-menu.js, card-pane.js, control.js, core.js, field-builder.js, fields.js, frame.js, hud-tools.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, sim-bar.js, skia-setup.js, tracks.js, vt.js, web-cards.js; shown in cfg-controls.js, index.html
   save     ToolProfileJsonService
 
 tool.lookAheadOff
@@ -1352,6 +1476,8 @@ tool.numSections
   app      ModuleCommunicationService.CheckRemoteSwitches
   app      PassEnds.RigSides  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PassEnds.RigSides  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PassiveGuidanceService.Update  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      PassiveGuidanceService.Update  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      PlannedDrive.Aim  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PlannedDrive.Aim  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1422,16 +1548,29 @@ tool.offset
   writes   ToolConfig.Offset
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
-  app      GpsPipelineService.RunCycle
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GuidanceStep.CalculateTrackGuidance
-  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
+  app      ImplementGpsSimulator.Sample
   app      JobRig.From
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      PlannedDrive.Aim
+  app      PredictivePath.TryStep
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      SectionControlService.RecalculateSectionPositions
@@ -1443,6 +1582,8 @@ tool.offset
   app      YouTurnStateMachine.AimTurnAt
   app      YouTurnStateMachine.Tick
   page     SceneProjector.BuildConfig -> Offset
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
@@ -1453,16 +1594,29 @@ tool.offsetSide
   writes   ToolConfig.Offset
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
-  app      GpsPipelineService.RunCycle
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GuidanceStep.CalculateTrackGuidance
-  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.UpdateDisplayTrack
+  app      ImplementGpsSimulator.Sample
   app      JobRig.From
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      PlannedDrive.Aim
+  app      PredictivePath.TryStep
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      SectionControlService.RecalculateSectionPositions
@@ -1474,6 +1628,8 @@ tool.offsetSide
   app      YouTurnStateMachine.AimTurnAt
   app      YouTurnStateMachine.Tick
   page     SceneProjector.BuildConfig -> Offset
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
@@ -1484,7 +1640,6 @@ tool.overlap
   writes   ToolConfig.Overlap
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
-  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
@@ -1499,6 +1654,7 @@ tool.overlap
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PassiveGuidanceService.Update
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
@@ -1530,7 +1686,6 @@ tool.overlapSide
   writes   ToolConfig.Overlap
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
-  app      GpsPipelineService.RunCycle
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
@@ -1545,6 +1700,7 @@ tool.overlapSide
   app      MainViewModel.SteeringGeometry
   app      MainViewModel.SwapTrackAB
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      PassiveGuidanceService.Update
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
@@ -1572,14 +1728,40 @@ tool.overlapSide
   js       overlap: overlays.js, tracks.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
+tool.passiveAggressiveness
+  writes   ToolConfig.PassiveAggressiveness
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.Update
+  app      PredictivePath.TryStep
+  page     SceneProjector.BuildConfig -> PassiveAggressiveness
+  page     SceneProjector.ConfigFingerprint
+  js       passiveAggressiveness: control.js
+  save     ToolProfileJsonService
+
 tool.pivotSide
   writes   ToolConfig.TrailingToolToPivotLength
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PredictivePath.TryStep
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      RigGeometry.ToolBehindPivot
   page     SceneProjector.BuildConfig -> TrailingToolToPivotLength
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
@@ -1622,6 +1804,7 @@ tool.sectionWidth
   app      MainViewModel.SwapTrackAB  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      MainViewModel.TramValueRefused  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      PassEnds.RigSides  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      PassiveGuidanceService.Update  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PgnBuilder.BuildSectionDimensionsPgn  (via ToolConfig.GetSectionWidth)
   app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannedDrive.Complete  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1694,8 +1877,24 @@ tool.tankTrailingHitchLength
 
 tool.trailingHitchLength
   writes   ToolConfig.TrailingHitchLength
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PredictivePath.TryStep
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      RigGeometry.ToolBehindPivot
@@ -1704,19 +1903,37 @@ tool.trailingHitchLength
   app      ToolPositionService.SnapTBTBehindVehicle
   app      ToolPositionService.SnapToolBehindVehicle
   page     SceneProjector.BuildConfig -> TrailingHitchLength
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       trailingHitchLength: used by no script; shown in index.html
+  js       trailingHitchLength: control.js; shown in index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.trailingToolToPivotLength
   writes   ToolConfig.TrailingToolToPivotLength
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PredictivePath.TryStep
   app      RigGeometry.Geometry
   app      RigGeometry.Stamp
   app      RigGeometry.ToolBehindPivot
   page     SceneProjector.BuildConfig -> TrailingToolToPivotLength
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
@@ -1736,6 +1953,7 @@ tool.turnOffDelay
 tool.type
   writes   ToolConfig.IsToolFrontFixed, ToolConfig.IsToolRearFixed, ToolConfig.IsToolTBT, ToolConfig.IsToolTrailing
   app      MainViewModel.SteeringGeometry
+  app      PassiveGuidanceService.Update
   app      ProfilePicker.Apply
   app      RemoteServerWiring.ApplyCheckedConfigSet
   app      RigGeometry.Mount
@@ -1886,7 +2104,6 @@ uturn.radius
   app      ContourStep.ProcessContour
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.GuideLines
-  app      GuidanceStep.NominalCurvePass
   app      GuidanceStep.Run
   app      GuidanceStep.ToolPass
   app      GuidanceStep.UpdateDisplayTrack
@@ -2004,10 +2221,24 @@ vehicle.frontHitchLength
 
 vehicle.hitchLength
   writes   VehicleConfig.HitchLength
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      RigGeometry.AttachX
   page     SceneProjector.BuildConfig -> HitchLength
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       hitchLength: used by no script; shown in index.html, settings-panels.js
@@ -2079,6 +2310,7 @@ vehicle.type
   writes   ToolConfig.IsToolFrontFixed, ToolConfig.IsToolRearFixed, ToolConfig.IsToolTBT, ToolConfig.IsToolTrailing, VehicleConfig.Type
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
+  app      PassiveGuidanceService.Update
   app      ProfilePicker.Apply
   app      RemoteServerWiring.ApplyCheckedConfigSet
   app      RigGeometry.Mount
@@ -2088,7 +2320,7 @@ vehicle.type
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: field-builder.js, fields.js, frame.js, map-draw.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: control.js, field-builder.js, fields.js, frame.js, map-draw.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, VehicleProfileJsonService
 
 vehicle.wheelbase
@@ -2097,16 +2329,29 @@ vehicle.wheelbase
   app      ContourStep.ContourParamsFor
   app      ContourStep.ProcessContour
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
+  app      DrillCalibration.Request  (via ResponseSettings.Capture)
   app      GuidanceStep.CalculateDisplayGuidance
   app      GuidanceStep.CalculateTrackGuidance
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.Run
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
+  app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
+  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
+  app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore
   page     SceneProjector.BuildConfig -> Wheelbase
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
+  page     SceneProjector.CalibrationStatus  (via ResponseSettings.Capture > Calibration.Matches)
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       wheelbase: map-draw.js, wizards.js; shown in index.html

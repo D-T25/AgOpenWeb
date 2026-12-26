@@ -182,13 +182,22 @@ window.RemoteTransport = {
           const implementCrossTrackError = f32();
           const implementGpsErrorValid = !!u8();
           const implementDualAttitudeUnavailable = !!u8();
+          const implementPositionAvailable = o < dv.byteLength && !!u8();
+          const passiveData = dv.byteLength - o >= 25 ? {
+            feedback: f32(), prediction: f32(), target: f32(), age: f32(),
+            roll: f32(), ms: f32(), receiver: u8()
+          } : null;
+          if (passiveData && dv.byteLength - o >= 5) {
+            passiveData.recording = !!u8();
+            passiveData.recordStatus = str();
+          }
           handlers.onTick && handlers.onTick({
             sceneVersion, pose, fix, sections, crossTrackError, guidanceActive, lineLabel,
             activeTrackName: atn.length ? atn : null, tool, op, roll, tools,
             headlandDist, headlandWarn, steerAngleError,
             chartSetSteer, chartActualSteer, chartPwm, chartImuHeading,
             hitchE, hitchN, vehicleSteerAngle, hostMs, goal, chartGpsHeading,
-            implementCrossTrackError, implementGpsErrorValid, implementDualAttitudeUnavailable,
+            implementCrossTrackError, implementGpsErrorValid, implementDualAttitudeUnavailable, implementPositionAvailable, passiveData,
           });
           break;
         }
@@ -389,7 +398,7 @@ window.RemoteTransport = {
           break;
         }
         case TYPE.HELLO: {
-          const clientId = str(), features = u8(); // features: SwitchedFeature bits (VT 1, web cards 2, AgShare 4)
+          const clientId = str(), features = u8(); // features: SwitchedFeature bits (VT 1, web cards 2, AgShare 4, old turns 8, passive 16)
           handlers.onHello && handlers.onHello(clientId, features);
           break;
         }
@@ -457,6 +466,11 @@ window.RemoteTransport = {
             implementGpsAntennaForeAft: f64(), implementGpsAntennaRight: f64(),
             implementGpsAntennaHeight: f64(), draftMaximumOffsetMeters: f64(),
           });
+          tool.allowPandaTilt = o < dv.byteLength && !!u8();
+          if (dv.byteLength - o >= 32) tool.drill = [f64(), f64(), f64(), f64()];
+          if (dv.byteLength - o >= 8) { tool.previewSeconds = f64(); tool.previewStatus = str(); }
+          if (dv.byteLength - o >= 5) Object.assign(tool, { curveCompensation: !!u8(), passiveAggressiveness: i32() });
+          tool.passiveMaster = o < dv.byteLength && !!u8();
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;
         }

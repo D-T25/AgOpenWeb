@@ -902,6 +902,47 @@ UDP Port 9999 (GPS/PANDA from AiO)
 UDP Port 8888 (PGN 254 to AutoSteer module)
 ```
 
+### Passive implement guidance
+
+The `passive` feature switch controls registration of `PassiveGuidanceService` and
+`DrillMotionSource`. With the switch off, the host leaves UDP 9990 closed and the
+GPS pipeline supplies zero passive correction. With it on, the T wheel controls
+engagement independently of receiver monitoring.
+
+| Owner | Responsibility |
+|---|---|
+| Implement UDP receiver | Assemble complete fixes and flag interruptions between tractor fixes. Supply arrival, rate, time and sentence sensors to the shared data-quality monitor for status, logs and dumps. |
+| GPS worker | In `RunCycle`, call `PassiveGuidanceService.Update` before `GuidanceStep.Run`. Project the antenna to the working center and compute a bounded offset on the current fix. Saved curves use `GuidanceStep.NominalCurvePass`. |
+| Guidance | Display the nominal implement pass. For tractor steering, subtract the direction-adjusted physical tool shift and add the signed passive correction. AutoSteer calculates the steering command. |
+| Host loop | Dispatch drill commands through `PassiveHost`. Apply `GpsCycleResult.PassiveChange` on the host and persist completed calibration through `PassiveCalibrationStore`. |
+
+A bad implement signal suppresses correction immediately. The worker latches the
+interruption for that engagement, so recovered fixes cannot restart correction while
+the host is busy. The host compares engagement and preview identities before applying
+a delayed result. A stale result cannot cancel a new engagement or overwrite a replacement
+calibration. Data-quality warnings alone do not steer the tractor.
+
+For a live test, the host accepts `passive.response` and binds the request to the
+temporary calibration engagement. On the GPS worker, `LiveResponse` temporarily replaces feedback
+with signed AB targets while the receiver keeps measuring the working center.
+The host checks the session, profile and geometry before saving both results.
+Calibration completion leaves the T wheel off. The per-tool master controls its visibility.
+Turning off the master invalidates the session without disabling implement measurement.
+
+The host binds an optional predictive session to the engagement and mode.
+`PredictivePath` owns the GPS worker filter and target state. `ContinuousDraftGuidance`
+projects the implement working center without issuing corrections.
+The predictor consumes each processed fix once, uses the nominal pass read-only
+and returns a bounded scalar target. Invalid live sessions request host disarm.
+
+In simulation, `DrillMotionSource` owns the drift model for one session. The tool
+position writer samples the displacement once. Rendering and simulated GPS use that
+sample. Ending the session invalidates the sample. The GPS worker reads the selected
+[calibration](PASSIVE_GUIDANCE_README.md#calibration-storage) from memory.
+
+This branch still calls the passive service inline. A separate cycle step and the
+boundary for preparing the nominal pass remain open design work.
+
 ### Module Communication Flow
 
 ```

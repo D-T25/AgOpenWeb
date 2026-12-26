@@ -23,7 +23,9 @@ internal readonly record struct ToolPositionSnapshot(
     Vec3 TankPosition,
     Vec3 HitchPosition,
     bool IsToolPositionReady,
-    bool HasPosition);
+    bool HasPosition,
+    IToolMotion? Motion,
+    Vec2 Displacement);
 
 /// <summary>
 /// Calculates tool/implement position relative to vehicle pivot point.
@@ -98,12 +100,39 @@ public class ToolPositionService : IToolPositionService
 
     private readonly ConfigurationStore _configStore;
 
-    public ToolPositionService(ConfigurationStore configStore)
+    private readonly IToolMotionSource? _motionSource;
+
+    public ToolPositionService(ConfigurationStore configStore, IToolMotionSource? motionSource = null)
     {
         _configStore = configStore;
+        _motionSource = motionSource;
     }
 
-    public Vec3 ToolPosition => Read().ToolPosition;
+    // The source can stop between ticks. Only project a sample onto the
+    // working point while the same session still owns it.
+    private void Project(in ToolPositionSnapshot sample, ref double east, ref double north)
+    {
+        if (sample.Motion == null || sample.Motion != _motionSource?.Current) return;
+        east += sample.Displacement.Easting;
+        north += sample.Displacement.Northing;
+    }
+
+    public void ProjectWorkingPoint(ref double east, ref double north)
+    {
+        if (_motionSource?.Current != null) Project(Read(), ref east, ref north);
+    }
+
+    private ToolPositionSnapshot ReadWorkingPoint()
+    {
+        var sample = Read();
+        if (sample.Motion == null) return sample;
+        var point = sample.ToolPosition;
+        double east = point.Easting, north = point.Northing;
+        Project(sample, ref east, ref north);
+        return sample with { ToolPosition = new Vec3(east, north, point.Heading) };
+    }
+
+    public Vec3 ToolPosition => ReadWorkingPoint().ToolPosition;
     public Vec3 ToolPivotPosition => Read().ToolPivotPosition;
     public double ToolHeading => Read().ToolHeading;
     public Vec3 TankPosition => Read().TankPosition;
@@ -123,14 +152,16 @@ public class ToolPositionService : IToolPositionService
     public bool HasPosition => Read().HasPosition;
 
     /// <summary>Caller holds _writeLock (the one writer at a time the seqlock needs).</summary>
-    private void PublishSnapshot()
+    private void PublishSnapshot(bool reset = false)
     {
+        var motion = _motionSource?.Current;
+        var displacement = motion?.Sample(_hitchPosition, _toolHeading, reset) ?? default;
         Interlocked.Increment(ref _version);   // odd: being written
         _snapshot = new ToolPositionSnapshot(
             _toolPosition, _toolPivotPosition, _toolHeading,
             _tankPosition, _hitchPosition,
             _startCounter >= STARTUP_FRAMES,
-            HasPosition: true);
+            HasPosition: true, Motion: motion, Displacement: displacement);
         Interlocked.Increment(ref _version);   // even: done
     }
 
@@ -399,7 +430,7 @@ public class ToolPositionService : IToolPositionService
         double sectionCenter = (sectionLeft + sectionRight) / 2.0;
 
         // Read consistent pose from snapshot.
-        var snap = Read();
+        var snap = ReadWorkingPoint();
         double perpHeading = snap.ToolHeading + Math.PI / 2.0;
 
         return new Vec3(
@@ -411,7 +442,7 @@ public class ToolPositionService : IToolPositionService
 
     public (Vec3 left, Vec3 right) GetSectionEdgePositions(double sectionLeft, double sectionRight)
     {
-        var snap = Read();
+        var snap = ReadWorkingPoint();
         double perpHeading = snap.ToolHeading + Math.PI / 2.0;
 
         var left = new Vec3(
@@ -449,7 +480,7 @@ public class ToolPositionService : IToolPositionService
                 SnapToolBehindVehicle(vehicleHeading, tool);
             }
 
-            PublishSnapshot();
+            PublishSnapshot(reset: true);
         }
     }
 }

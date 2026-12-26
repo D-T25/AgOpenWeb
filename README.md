@@ -1,5 +1,14 @@
 # AgOpenWeb
 
+> **Active passive guidance branch for D-T25** · [feature/passive-guidance](https://github.com/D-T25/AgOpenWeb/tree/feature/passive-guidance)
+>
+> Use this branch for new passive guidance work. Earlier passive and Twol branches are retained for reference.
+> The default branch is still `develop`. The badges below describe the upstream project.
+>
+> [Setup and receiver requirements](Docs/PASSIVE_GUIDANCE_README.md) · [Validation results](Docs/PASSIVE_GUIDANCE_README.md#tests-and-current-validation) · [Run the test course](Tests/AgOpenWeb.VehicleToolScenarios.Tests/README.md#passive-guidance-course)
+>
+> Experimental. Live calibration deliberately steers the tractor. Live prediction requires separate arming. Field validation is pending.
+
 [![CI](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml/badge.svg?branch=develop)](https://github.com/AgOpenGPS-Official/AgOpenWeb/actions/workflows/build-and-release.yml)
 [![Translation status](https://hosted.weblate.org/widget/agopengps/agopenweb/svg-badge.svg)](https://hosted.weblate.org/projects/agopengps/agopenweb/)
 
@@ -63,18 +72,19 @@ WebKitGTK on Linux).
 
 ## Experimental passive implement guidance
 
-This branch includes passive implement draft correction for straight AB and supported
-saved curved passes. Implement GPS has a separate UDP 9990 listener. Set the
-drill-side AiO to **Module role → Implement**; Renato's v4.5 Teensy firmware sends its GPS
-stream there. The tractor GPS ports remain dedicated to tractor guidance. This follows the
-separate-port approach in [Renato's PR 484](https://github.com/renatorgr/AgOpenWeb/pull/484).
-For two RTK receivers on that network, enable **Network IO → Broadcast corrections** so both
-receivers get RTCM. The feature is off by default and has not been validated on a tractor or
-drill.
+This fork can steer the tractor to keep a trailing implement on a straight AB pass or
+supported saved curve. The feature is off by default. Start with the
+[setup guide](Docs/PASSIVE_GUIDANCE_README.md#quick-start) and the
+[T wheel controls](Docs/INTERFACE_GUIDE.md#passive-guidance-controls).
 
-See [the passive guidance README](Docs/PASSIVE_GUIDANCE_README.md) for GPS setup, settings,
-operating gates, tests, known limits, and licensing notes. For receiver-specific setup, see
-[GPS_RECEIVERS.md](Docs/GPS_RECEIVERS.md).
+Keep tractor GPS on its usual port. Send implement GPS to UDP **9990** and check
+[receiver requirements](Docs/GPS_RECEIVERS.md#implement-gps). A dual AiO sending
+`$PAOGI` needs the attitude validity flag. Routing packets to the right port alone
+does not establish a usable heading.
+
+The master controls T-wheel visibility. One tap starts or stops correction. [Predictive feedback](Docs/PASSIVE_GUIDANCE_README.md#predictive-feedback) is opt-in. Experimental [live calibration](Docs/PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) and curve prediction require operator action. Field validation is pending. See the
+[GPS cycle](Docs/ARCHITECTURE.md#passive-implement-guidance) and
+[test coverage](Docs/TESTING.md#passive-guidance-checks).
 
 ## Building from source
 

@@ -34,6 +34,40 @@ public class SettingRefusalCommandTests
 
     private string? ConfigSet(string key, string value) => RemoteServerWiring.ApplyCheckedConfigSet(_store, _cfg, key, value);
 
+    [Test]
+    public void PassiveMasterCancelsWheelAndCannotEngageIt()
+    {
+        var t = _store.Tool;
+        t.SetToolType("trailing");
+        t.TrailingHitchLength = 6;
+        _store.Simulator.Enabled = true;
+        void Tap() => AgOpenWeb.Services.DraftCompensation.PassiveHost.ApplyDrillCommand(
+            _store, true, false, "sim.preview", "wheel");
+        Tap();
+        Assert.That(_store.Simulator.Predictive, Is.Not.Null);
+        Assert.That(ConfigSet("tool.passiveMaster", "0"), Is.Null);
+        Tap();
+        Assert.That(t.ContinuousDraftEnabled, Is.False);
+        Assert.That(_store.Simulator.Predictive, Is.Null);
+        Assert.That(ConfigSet("tool.passiveMaster", "1"), Is.Null);
+        Assert.That(t.ContinuousDraftEnabled, Is.False);
+        Assert.That(_store.Simulator.Predictive, Is.Null);
+        Tap();
+        Assert.That(t.ContinuousDraftEnabled, Is.True);
+    }
+
+    [Test]
+    public void Passive_settings_refuse_malformed_commands_without_changing_the_tool()
+    {
+        _store.Tool.ContinuousDraftEnabled = true;
+        _store.Tool.PassiveAggressiveness = 110;
+        Assert.That(ConfigSet("tool.continuousDraftEnabled", "bad"), Is.Not.Null.And.Not.Empty);
+        Assert.That(ConfigSet("tool.passiveAggressiveness", "bad"), Is.Not.Null.And.Not.Empty);
+        Assert.That(ConfigSet("tool.passiveAggressiveness", "110.8"), Is.Not.Null.And.Not.Empty);
+        Assert.That(_store.Tool.ContinuousDraftEnabled, Is.True);
+        Assert.That(_store.Tool.PassiveAggressiveness, Is.EqualTo(110));
+    }
+
     public static IEnumerable<TestCaseData> EveryKeyAndBadValue()
     {
         foreach (var rule in SettingRules.Rules.Where(r => r.Key != null))

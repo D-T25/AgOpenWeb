@@ -15,6 +15,7 @@ using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.Pipeline;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Models.Timing;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.YouTurn;
 using AgOpenWeb.Services.Contour;
 using AgOpenWeb.Services.DraftCompensation;
@@ -57,7 +58,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private readonly HeadlandStep _headlandStep;
     private readonly ILogger<GpsPipelineService> _logger;
     private readonly ConfigurationStore _configStore;
-    private readonly ContinuousDraftGuidance _draftGuidance = new();
+    private readonly PassiveGuidanceService? _passive;
+    public PassiveDiagnostics PassiveDiagnostics => _passive?.Diagnostics ?? default;
+    public IReadOnlyList<DataQuality.IDataSensor> ImplementDataSensors =>
+        _passive?.DataSensors ?? Array.Empty<DataQuality.IDataSensor>();
+    public bool HasImplementPosition => _passive?.Feedback.HasFreshPosition == true;
 
     // ── Events ──────────────────────────────────────────────────────────
     public event Action<GpsCycleResult>? CycleCompleted;
@@ -150,7 +155,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
         ILogger<GpsPipelineService> logger,
         ConfigurationStore configStore,
         IPositionEstimator? positionEstimator = null,
-        TurnPlannerService? turnPlanner = null)
+        TurnPlannerService? turnPlanner = null,
+        PassiveGuidanceService? passive = null)
     {
         _gpsService = gpsService;
         _toolPositionService = toolPositionService;
@@ -169,6 +175,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _intents = intents;
         _poseStep = new PoseStep(configStore, headingFusion);
         _logger = logger;
+        _passive = FeatureSwitches.PassiveGuidance ? passive : null;
         _configStore = configStore;
         _positionEstimator = positionEstimator;
     }
@@ -181,9 +188,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     {
         if (_isStarted) return;
         _isStarted = true;
-        _draftGuidance.Start();
-        if (_draftGuidance.StartupError.Length > 0)
-            _logger.LogWarning("{Message}", _draftGuidance.StartupError);
+        _passive?.Start(_logger);
         _gpsService.GpsDataUpdated += OnGpsDataUpdated;
         _logger.LogInformation("GpsPipelineService started");
     }
@@ -193,7 +198,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (!_isStarted) return;
         _isStarted = false;
         _gpsService.GpsDataUpdated -= OnGpsDataUpdated;
-        _draftGuidance.Stop();
+        _passive?.Stop();
         _logger.LogInformation("GpsPipelineService stopped");
     }
 
@@ -379,6 +384,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// simulated drive never asks the steer module to steer (the default).</summary>
     public void SetSimulatorSteersModule(bool steers)
     {
+        if (steers) _configStore.Simulator.ResetDrill();
         lock (_stateLock) _simulatorSteersModule = steers;
         HoldSteeringOnTheSimulator();
     }
@@ -622,7 +628,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         bool hasActiveField;
         bool? nextUTurnDirectionOverride;
         LocalPlane? committedLocalPlane;
-        bool simulatorEnabled;
+        bool simulatorEnabled, virtualOnly;
         bool headlandOn;
         bool resetSnake;
 
@@ -652,6 +658,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             hasActiveField = _hasActiveField;
             committedLocalPlane = _committedLocalPlane;
             simulatorEnabled = _simulatorEnabled;
+            virtualOnly = simulatorEnabled && !_simulatorSteersModule;
             headlandOn = _headlandOn;
             resetSnake = _snakeResetPending;
             _snakeResetPending = false;
@@ -760,31 +767,15 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
         bool engagedBeforeGuidance = autoSteerEngaged;
-        double draftOffset = 0;
-        if (hasTrack)
-        {
-            var tool = config.Tool;
-            double nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
-                config.ActualToolWidth - tool.Overlap, nudgeOffset,
-                Models.Track.PassGeometry.ToolShift(tool.Offset, _guidance.Working.IsHeadingSameWay));
-            bool simulateImplementGps = simulatorEnabled;
-            if (simulateImplementGps)
-                _draftGuidance.ProcessSimulatedFix(SimulatedImplementGps.Create(DateTime.UtcNow, pos,
-                    driftedEasting, driftedNorthing, tool.ImplementGpsAntennaForeAft,
-                    tool.ImplementGpsAntennaRight));
-            var nominalCurve = tool.ContinuousDraftEnabled
-                ? _guidance.NominalCurvePass(track!, passNumber, nudgeOffset,
-                    driftedEasting, driftedNorthing, headingRad)
-                : null;
-            draftOffset = _draftGuidance.Update(pos.Speed, driftedEasting, driftedNorthing,
-                track!, headingPlane, nominalOffset, tool.ContinuousDraftEnabled, autoSteerEngaged,
-                _poseStep.IsReverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
-                tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve);
-        }
+        double draftOffset = _passive?.Update(_guidance, pos, track, headingPlane, passNumber,
+            nudgeOffset, driftedEasting, driftedNorthing, headingRad, toolPos, toolHeading,
+            hasTrack && !contourOn && recordedPath == null,
+            data.FixQuality == 4 && fixRejectionReason == null,
+            simulatorEnabled, virtualOnly, _toolPositionService.HasPosition, isToolReady,
+            autoSteerEngaged, _poseStep.IsReverse, isInYouTurn, isYouTurnTriggered, hitchPos) ?? 0;
         _guidance.Run(pos, track, hasTrack, noPassOffset, driftedEasting, driftedNorthing, headingRad,
             _poseStep.IsReverse, _poseStep.Roll, _cycleCounter,
-            ref passNumber, nudgeOffset, draftOffset,
+            ref passNumber, nudgeOffset, draftOffset, _passive?.Active == true,
             contourOn, contourSteer, contourDisplay, recordedPath,
             ref autoSteerEngaged, ref autoSteerDisengaged, ref disengageReason, youTurnEnabled,
             isYouTurnTriggered, isInYouTurn, youTurnPath,
@@ -879,9 +870,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
             IsDualHeadingMissing = _poseStep.IsDualHeadingMissing,
             IsDualHeadingOffTravel = _poseStep.IsDualHeadingOffTravel,
             DualHeadingOffTravelDeg = _poseStep.DualHeadingOffTravelDeg,
-            ImplementCrossTrackError = _draftGuidance.ImplementCrossTrackErrorMeters,
-            ImplementGpsErrorValid = _draftGuidance.HasValidImplementError,
-            ImplementDualAttitudeUnavailable = _draftGuidance.ImplementDualAttitudeUnavailable,
+            PassiveChange = _passive?.Change ?? default,
+            ImplementCrossTrackError = _passive?.Feedback.ImplementCrossTrackErrorMeters ?? 0,
+            ImplementGpsErrorValid = _passive?.Feedback.HasValidImplementError == true,
+            ImplementDualAttitudeUnavailable = _passive?.Feedback.PassiveTripped == true || _passive?.Feedback.ImplementDualAttitudeUnavailable == true,
 
             // Tool position
             ToolEasting = toolPos.Easting,
@@ -941,6 +933,13 @@ public sealed class GpsPipelineService : IGpsPipelineService
             YouTurnNotice = youTurnTickEffects is { TellOperator: true } ? youTurnTickEffects.StatusMessage : youTurnTickEffects?.OperatorNotice,
         };
 
+        if (_passive?.Recorder.Recording == true)
+        {
+            var age = DateTime.UtcNow - _autoSteerService.LastSteerDataUtc;
+            _passive.RecordCycle(result, _cycleCounter, simulatorEnabled, headingRad,
+                virtualOnly ? SimulatorSteerAngle : age.TotalSeconds is >= 0 and <= .5
+                    ? _autoSteerService.LastSteerData.ActualSteerAngle : null, nudgeOffset);
+        }
         CycleCompleted?.Invoke(result);
 
         if (perfGps)

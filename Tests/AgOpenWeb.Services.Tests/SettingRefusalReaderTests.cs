@@ -131,6 +131,53 @@ public class SettingRefusalReaderTests
     }
 
     [Test]
+    public void Passive_master_is_saved_without_engagement()
+    {
+        var saved = new ConfigurationStore();
+        saved.Tool.PassiveMaster = false;
+        ToolProfileJsonService.Save(_tools, "Monitor", saved);
+        _store.Tool.ContinuousDraftEnabled = true;
+        Assert.That(ToolProfileJsonService.Load(_tools, "Monitor", _store), Is.True);
+        Assert.That(_store.Tool.PassiveMaster, Is.False);
+        Assert.That(_store.Tool.ContinuousDraftEnabled, Is.False);
+    }
+
+    [Test]
+    public void Loading_a_tool_always_disarms_passive_even_if_the_file_requests_engagement()
+    {
+        var saved = new ConfigurationStore();
+        saved.Tool.ContinuousDraftEnabled = true;
+        saved.Tool.PassiveAggressiveness = 110;
+        ToolProfileJsonService.Save(_tools, "Drill", saved);
+        Patch(OnlyJson(_tools), "tool", "continuousDraftEnabled", true);
+        _store.Tool.ContinuousDraftEnabled = true;
+
+        Assert.That(ToolProfileJsonService.Load(_tools, "Drill", _store), Is.True);
+        Assert.That(_store.Tool.ContinuousDraftEnabled, Is.False);
+        Assert.That(_store.Tool.PassiveAggressiveness, Is.EqualTo(110));
+    }
+
+    [Test]
+    public void Bad_passive_settings_are_reported_together_and_keep_their_previous_values()
+    {
+        ToolProfileJsonService.Save(_tools, "Drill", new ConfigurationStore());
+        var path = OnlyJson(_tools);
+        Patch(path, "tool", "passiveAggressiveness", 151);
+        Patch(path, "tool", "implementGpsAntennaHeight", "NaN");
+        Patch(path, "tool", "draftMaximumOffsetMeters", 0);
+        _store.Tool.PassiveAggressiveness = 115;
+        _store.Tool.ImplementGpsAntennaHeight = 2;
+        _store.Tool.DraftMaximumOffsetMeters = .6;
+
+        Assert.That(ToolProfileJsonService.Load(_tools, "Drill", _store), Is.True);
+        Assert.That(_store.Tool.PassiveAggressiveness, Is.EqualTo(115));
+        Assert.That(_store.Tool.ImplementGpsAntennaHeight, Is.EqualTo(2));
+        Assert.That(_store.Tool.DraftMaximumOffsetMeters, Is.EqualTo(.6));
+        Assert.That(_told.Single().Refused.Select(r => r.Setting), Is.EquivalentTo(new[] {
+            "Tool.PassiveAggressiveness", "Tool.ImplementGpsAntennaHeight", "Tool.DraftMaximumOffsetMeters" }));
+    }
+
+    [Test]
     public void A_tool_profile_U_turn_value_out_of_range_is_refused_not_held_in_silence()
     {
         // VehicleToolLimits.Hold clamped these without a word; now the operator is told.
