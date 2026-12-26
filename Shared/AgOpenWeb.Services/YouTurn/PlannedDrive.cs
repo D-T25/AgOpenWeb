@@ -141,6 +141,10 @@ internal sealed class PlannedDrive
         public PlannerQuestion?[]? Questions;
         /// <summary>The first candidate not yet refused.</summary>
         public int Index;
+        /// <summary>The candidates before <see cref="Index"/> refused for want of poses and asked again with the deep
+        /// round's (<see cref="AskDeeper"/>), in order: the ones after are looked at meanwhile, and a turn found by one
+        /// of these takes the place of theirs while there is time (<see cref="TakeDeeper"/>).</summary>
+        public readonly List<(int Index, PlannerQuestion Question)> Deeper = new();
         public PlannerQuestion<FirstSide>? Side;
         public TurnRefusal? FirstRefusal;
         /// <summary>The shortest of the turns refused only for Max Turn Length, if any was.</summary>
@@ -555,6 +559,7 @@ internal sealed class PlannedDrive
             DropEarly();
         }
 
+        TakeDeeper(in ctx, track, abHeading, guidance, turn, effects, view, here);
         if (_turn is { Driven: false } planned)
         {
             Trigger(position, headingRadians, planned, here, turn, effects);
@@ -703,7 +708,15 @@ internal sealed class PlannedDrive
         while (end.Index < questions.Length)
         {
             var question = questions[end.Index]!;
-            if (!question.IsDone) return;
+            if (!question.IsDone)
+            {
+                // Searched deeper: it may take seconds, and the tractor does not wait on it while a candidate after it
+                // has a turn (a short stretch is driven past meanwhile, and its end lost).
+                if (!_deeper.Contains(question)) return;
+                if (!end.Deeper.Exists(d => d.Index == end.Index)) end.Deeper.Add((end.Index, question));
+                end.Index++;
+                continue;
+            }
             if (question.Answer is { Path: { Count: > 2 } path } answer)
             {
                 end.CallOffFrom(end.Index + 1);
@@ -716,6 +729,16 @@ internal sealed class PlannedDrive
                 questions[end.Index] = null; // asked again next fix, of the planner there is then
                 return;
             }
+            // Refused only because the search's poses ran out: asked again, once, with the deep round's. The time
+            // allowed is for an answer the tractor waits on, and a turn the order puts first was left for the next
+            // candidate though it fits (#1174's dump; a turn round an obstacle, the planner made again and its table
+            // empty, 2026-12-24): the deeper search takes seconds, and the tractor is still on the pass.
+            if (AskDeeper(question, view, new TurnRequest(on, way, end.Candidates![end.Index].Stretch, end.Candidates[end.Index].Way, notBefore)) is { } deeper)
+            {
+                end.FirstRefusal ??= question.Answer?.Refusal;
+                questions[end.Index] = deeper;
+                continue;
+            }
             end.FirstRefusal ??= question.Answer?.Refusal;
             if (question.Answer?.Refusal is { Reason: RefusalReason.LongerThanMaxTurnLength } tooLong
                 && (end.TooLong == null || tooLong.Needed < end.TooLong.Needed))
@@ -723,6 +746,18 @@ internal sealed class PlannedDrive
             _logger.LogDebug("[YouTurn] Planner: no turn from {From} onto {To}: {Why}", on, end.Candidates[end.Index].Stretch,
                 question.Answer?.Refusal?.Sentence());
             end.Index++;
+        }
+        // No candidate after them has a turn: the ones searched deeper are waited for, and the first with a turn taken.
+        foreach (var (index, deep) in end.Deeper)
+        {
+            if (!deep.IsDone) return;
+            if (deep.Answer is not { Path: { Count: > 2 } path } answer) continue;
+            end.Index = index;
+            end.Deeper.Clear();
+            end.CallOffFrom(index + 1);
+            PassedOver(end, view, notBefore);
+            Accept(track, abHeading, guidance, turn, effects, end, end.Candidates![index], answer, path);
+            return;
         }
         NoTurn(end, effects, NoTurnAtThisEnd(end.Why,
             end.Candidates is { Count: > 0 } asked ? view.HelpFor(end.From, end.Way, asked[0].Stretch, asked[0].Way) : null));
@@ -755,6 +790,7 @@ internal sealed class PlannedDrive
         }
         taken.NextAsked = true;
         DropEarly();
+        _deeper.Clear();
         if (view.Planner is not { } planner || _across == 0 || StretchIn(planner, taken.Onto.Stretch) == null) return;
         var on = taken.Onto.Stretch;
         var worked = new HashSet<StretchId>(view.Worked) { on };
@@ -786,12 +822,75 @@ internal sealed class PlannedDrive
             if (question.Answer is not { } answer || answer.Path != null) return;
             why ??= answer.Refusal;
         }
+        // One refused for want of poses is asked again with the deep round's first (as AskEnd does), and the operator
+        // told only if that has none either.
+        bool asked = false;
+        for (int i = 0; i < _early.Count; i++)
+            if (AskDeeper(_early[i].Question, view, _early[i].Request) is { } deeper)
+            {
+                _early[i] = (_early[i].Request, deeper);
+                asked = true;
+            }
+        if (asked) return;
         taken.NextTold = true;
         var first = _early[0].Request;
         Tell(effects, WouldHelp(OperatorText.Say("No U-turn at the end of the next pass:").Then(why?.Text() ?? OperatorText.Say("No turn was found.")),
                 view.HelpFor(first.From, first.Way, first.To, first.LandWay))
             .ThenSay("Take over manually at the end of the next pass."));
     }
+
+    /// <summary>
+    /// The turn planned and not yet begun is for a candidate after one refused for want of poses and searched again
+    /// deeper (<see cref="AskEnd"/>): when that one has a turn that still leaves ahead of the tractor, it is taken in
+    /// place of the one planned, as the order puts it first. One before it still searched is waited for; the turn
+    /// planned is driven if the tractor comes to it first.
+    /// </summary>
+    private void TakeDeeper(in YouTurnStateMachine.TickContext ctx, Models.Track.Track track, double abHeading,
+        GuidanceWorkingState guidance, YouTurnWorkingState turn, YouTurnEffects effects, IPlannerView view, Place? here)
+    {
+        if (_end is not { Outcome: EndOutcome.Turn, Deeper.Count: > 0 } end) return;
+        // The turn planned begun, or the tractor off that stretch: the deeper searches are no longer wanted. Not yet
+        // placed (the fix it landed on), it waits.
+        if (_turn is not { Driven: false } || here is { } off && off.Stretch != end.From)
+        {
+            foreach (var (_, deep) in end.Deeper) deep.CallOff();
+            end.Deeper.Clear();
+            return;
+        }
+        if (here == null) return;
+        double notBefore = here.S + (int)end.Way * Ahead(in ctx);
+        foreach (var (index, deep) in end.Deeper)
+        {
+            if (index >= end.Index) break;
+            if (!deep.IsDone) return;
+            if (deep.Answer is not { Path: { Count: > 2 } path } answer || (answer.LeavesAt - notBefore) * (int)end.Way < 0) continue;
+            _logger.LogDebug("[YouTurn] Planner: the turn onto {To}, searched deeper, takes the place of the one onto {Was}",
+                end.Candidates![index].Stretch, end.Candidates[end.Index].Stretch);
+            _turn = null;
+            YouTurnStateMachine.DiscardPlannedTurn(turn);
+            DropPassedOver();
+            end.Index = index;
+            end.Deeper.Clear();
+            PassedOver(end, view, notBefore);
+            Accept(track, abHeading, guidance, turn, effects, end, end.Candidates[index], answer, path);
+            return;
+        }
+        end.Deeper.Clear();
+    }
+
+    /// <summary>A turn refused because the search's poses ran out, asked again with the deep round's poses
+    /// (<see cref="TurnTable.DeepPoses"/>); null when it was refused for another reason, or was that deeper search.</summary>
+    private PlannerQuestion? AskDeeper(PlannerQuestion question, IPlannerView view, TurnRequest request)
+    {
+        if (question.Answer?.Refusal?.Reason != RefusalReason.BudgetSpent || _deeper.Contains(question)) return null;
+        var deeper = view.Ask(request with { MaxPoses = TurnTable.DeepPoses });
+        _deeper.Add(deeper);
+        return deeper;
+    }
+
+    // The questions asked again with the deep round's poses (AskDeeper): their answer is the turn's. Cleared as the
+    // next end is asked ahead, from a turn being driven: none of those before is wanted after that.
+    private readonly HashSet<PlannerQuestion> _deeper = new();
 
     /// <summary>The question asked early for this request, if one was and it was not dropped since.</summary>
     private PlannerQuestion? TakeEarly(TurnRequest request)
@@ -950,7 +1049,7 @@ internal sealed class PlannedDrive
         YouTurnEffects effects, EndAhead end, NextStretch onto, TurnAnswer answer, IReadOnlyList<Vec3> path)
     {
         end.Outcome = EndOutcome.Turn;
-        _turn = new PlannedTurn(path.ToList(), onto, answer.LeavesAt, answer.LandsAt) { From = (end.From, end.Way) };
+        _turn = new PlannedTurn(WithLeadOut(end.Planner, path, onto), onto, answer.LeavesAt, answer.LandsAt) { From = (end.From, end.Way) };
         Aim(_turn, track, abHeading, guidance, effects, "Planner");
         turn.YouTurnCounter = 0;
         effects.SyncTurnPathToMap = true;
@@ -1071,6 +1170,34 @@ internal sealed class PlannedDrive
 
     /// <summary>Less than this left of a turn's path, metres, and it is complete: the pure-pursuit look-ahead.</summary>
     private const double CompletionArc = 4.0;
+
+    /// <summary>How far the path driven runs on along the pass landed on, metres: a little under
+    /// <see cref="CompletionArc"/>, so the turn still completes where it lands (and the end ahead is asked
+    /// there), and the follower steers the tractor onto the pass up to that point. The planner's path ends where
+    /// it joins the pass, often still in its last bend: completed 4 m before that, the tractor was handed to the
+    /// pass in the bend, some 1 m off it and 30 degrees across, and the guidance line stepped across to it (the
+    /// maintainer's drive of 2026-12-25, after a way round an obstacle). The pass ahead of a landing is the
+    /// planner's landing room, inside the turn line.</summary>
+    private const double LeadOut = CompletionArc - LeadOutSpacing;
+    private const double LeadOutSpacing = 0.5;
+
+    /// <summary>The planner's path with <see cref="LeadOut"/> of the pass landed on after it, to no further than the
+    /// stretch's end.</summary>
+    private static List<Vec3> WithLeadOut(ITurnPlanner planner, IReadOnlyList<Vec3> path, NextStretch onto)
+    {
+        var list = new List<Vec3>(path.Count + (int)(LeadOut / LeadOutSpacing) + 1);
+        list.AddRange(path);
+        if (path.Count == 0) return list;
+        int pass = onto.Stretch.Pass, dir = (int)onto.Way;
+        var stretches = planner.Stretches(pass);
+        if (onto.Stretch.Index < 0 || onto.Stretch.Index >= stretches.Count) return list;
+        var end = path[^1];
+        double s0 = planner.Locate(new Vec2(end.Easting, end.Northing), pass, onto.Way).S;
+        double room = Math.Min(LeadOut, (stretches[onto.Stretch.Index].Exit(onto.Way) - s0) * dir);
+        for (double d = LeadOutSpacing; d <= room + 1e-9; d += LeadOutSpacing)
+            list.Add(planner.PointOn(pass, s0 + dir * d, onto.Way));
+        return list;
+    }
 
     /// <summary>
     /// The turn being driven completes where it lands: when less than <see cref="CompletionArc"/> is left of its
@@ -1297,7 +1424,7 @@ internal sealed class PlannedDrive
     private void StartManual(ManualAsk manual, Models.Track.Track track, GuidanceWorkingState guidance, YouTurnWorkingState turn,
         YouTurnEffects effects, IPlannerView view, TurnAnswer answer, IReadOnlyList<Vec3> path, NextStretch onto)
     {
-        _turn = new PlannedTurn(path.ToList(), onto, answer.LeavesAt, answer.LandsAt)
+        _turn = new PlannedTurn(view.Planner is { } planner ? WithLeadOut(planner, path, onto) : path.ToList(), onto, answer.LeavesAt, answer.LandsAt)
         {
             Driven = true,
         };
