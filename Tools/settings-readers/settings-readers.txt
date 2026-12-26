@@ -23,10 +23,8 @@ autosteer.acquireFactor
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -203,10 +201,8 @@ autosteer.isStanleyMode
   app      PassiveCalibrationStore.Save  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via GuidanceConfig.IsStanley > ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via GuidanceConfig.IsStanley > ResponseSettings.Capture > Calibration.Matches)
@@ -395,10 +391,8 @@ autosteer.speedFactor
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -419,10 +413,8 @@ autosteer.stanleyAggressiveness
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -446,10 +438,8 @@ autosteer.stanleyOvershootReduction
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -484,10 +474,8 @@ autosteer.steerResponseHold
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1058,20 +1046,7 @@ tool.allowPandaTilt
   save     ToolProfileJsonService
 
 tool.continuousDraftEnabled
-  writes   SimulatorConfig.LiveArm, SimulatorConfig.LiveTest, SimulatorConfig.Predictive, ToolConfig.ContinuousDraftEnabled
-  app      PassiveGuidanceService.RecordCycle
-  app      PassiveGuidanceService.Update
-  app      PassiveGuidanceService.Update  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
-  app      PassiveHost.ApplyChange
-  app      PassiveHost.ApplyChange  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
-  app      PassiveHost.LiveCommand
-  app      PassiveHost.LiveCommand  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
-  app      PassiveHost.SelectPredictive  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
-  page     SceneProjector.BuildConfig
-  page     SceneProjector.CalibrationStatus
-  page     SceneProjector.CalibrationStatus  (via ToolConfig._passiveArm > ToolConfig.CapturePassiveArm)
-  page     SceneProjector.ConfigFingerprint
-  routing  RemoteServerWiring.ApplyConfigSet
+  command  PassiveHost.WheelOff
 
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
@@ -1084,16 +1059,13 @@ tool.coverageMargin
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.curveCompensation
-  writes   SimulatorConfig.LiveArm, ToolConfig.CurveCompensation
+  writes   ToolConfig.CurveCompensation
   app      PassiveGuidanceService.RecordCycle
-  app      PassiveGuidanceService.Update
-  app      PassiveHost.LiveCommand
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> CurveCompensation
   page     SceneProjector.CalibrationStatus
   page     SceneProjector.ConfigFingerprint
-  routing  RemoteServerWiring.ApplyConfigSet
-  js       curveCompensation: control.js; shown in index.html
+  js       curveCompensation: used by no script; shown in index.html
   save     ToolProfileJsonService
 
 tool.defaultSectionWidth
@@ -1246,7 +1218,7 @@ tool.draftMaximumOffsetMeters
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> DraftMaximumOffsetMeters
   page     SceneProjector.ConfigFingerprint
-  js       draftMaximumOffsetMeters: control.js; shown in index.html
+  js       draftMaximumOffsetMeters: used by no script; shown in index.html
   save     ToolProfileJsonService
 
 tool.hitchType
@@ -1562,10 +1534,8 @@ tool.offset
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1608,10 +1578,8 @@ tool.offsetSide
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1731,11 +1699,24 @@ tool.overlapSide
 tool.passiveAggressiveness
   writes   ToolConfig.PassiveAggressiveness
   app      PassiveGuidanceService.RecordCycle
-  app      PassiveGuidanceService.Update
   app      PredictivePath.TryStep
   page     SceneProjector.BuildConfig -> PassiveAggressiveness
   page     SceneProjector.ConfigFingerprint
   js       passiveAggressiveness: control.js
+  save     ToolProfileJsonService
+
+tool.passiveMaster
+  writes   ToolConfig.PassiveMaster
+  app      PassiveHost.ApplyDrillCommand
+  app      PassiveHost.LiveCommand
+  app      PassiveHost.WheelOn
+  app      PassiveHost.WheelOn  (via ToolConfig.ContinuousDraftEnabled)
+  page     SceneProjector.BuildConfig  (via ToolConfig.ContinuousDraftEnabled)
+  page     SceneProjector.BuildConfig -> PassiveMaster
+  page     SceneProjector.ConfigFingerprint
+  page     SceneProjector.ConfigFingerprint  (via ToolConfig.ContinuousDraftEnabled)
+  routing  RemoteServerWiring.ApplyConfigSet
+  js       passiveMaster: not decoded by transport.js under this name
   save     ToolProfileJsonService
 
 tool.pivotSide
@@ -1746,12 +1727,9 @@ tool.pivotSide
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
-  app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -1885,11 +1863,9 @@ tool.trailingHitchLength
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
   app      PassiveHost.LiveCommand
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
@@ -1918,12 +1894,9 @@ tool.trailingToolToPivotLength
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
-  app      PassiveGuidanceService.Update
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -2228,10 +2201,8 @@ vehicle.hitchLength
   app      PassiveGuidanceService.RecordCycle
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
@@ -2339,10 +2310,8 @@ vehicle.wheelbase
   app      PassiveCalibrationStore.Save  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.RecordCycle  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
-  app      PassiveGuidanceService.Update  (via ResponseSettings.Capture > Calibration.Matches)
   app      PassiveGuidanceService.Update  (via ResponseSettings.Capture)
   app      PassiveHost.ApplyChange  (via ResponseSettings.Capture)
-  app      PassiveHost.LiveCommand  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.LiveCommand  (via ResponseSettings.Capture)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches > SimulatorConfig.LiveReady)
   app      PassiveHost.SelectPredictive  (via ResponseSettings.Capture > Calibration.Matches)
