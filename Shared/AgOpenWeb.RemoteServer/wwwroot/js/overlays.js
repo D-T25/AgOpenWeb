@@ -145,7 +145,7 @@ const toolLbText = document.getElementById('tool-lightbar-text');
 const LB_TRAM_W = 38; // a tram dot and its gap from the readout, at HUD scale 1
 const LB_LEFT = '#ff7a3d', LB_RIGHT = '#39FF6A'; // as lightbarSk: steer left / steer right, on line
 function updateLightbarText() {
-  const toolOn = passiveAvailable() && !!(config && config.tool && config.tool.continuousDraftEnabled
+  const toolOn = passiveAvailable() && !!(config && config.tool
     && config.autosteer && config.autosteer.guidanceBarOn && config.autosteer.lightbarEnabled
     && tick && tick.guidanceActive);
   toolBarEl.hidden = !(toolOn && tick.implementGpsErrorValid);
@@ -156,7 +156,7 @@ function updateLightbarText() {
       toolLbText.textContent = 'Drill ' + drillErrorText(x);
       toolLbText.hidden = false;
     } else if (passiveAvailable() && tick && tick.implementDualAttitudeUnavailable) {
-      toolLbText.textContent = tr('Passive off · Check drill GPS/attitude, then tap T');
+      toolLbText.textContent = tr('Check drill GPS/attitude');
       toolLbText.hidden = false;
     } else toolLbText.hidden = true;
   }
@@ -817,6 +817,7 @@ function renderRightNav() {
   // Engaged but the module isn't steering (kickout / switch / button): red, like
   // AgOpenGPS's steer circle (#126).
   RN.steerI.parentElement.classList.toggle('not-steering', !!(op.autoSteer && op.moduleNotSteering));
+  RN.passive.hidden = !config?.tool?.passiveMaster;
   const passiveOn = !!(config && config.tool && config.tool.continuousDraftEnabled);
   rnIcon(RN.passiveI, passiveOn ? 'AutoSteerOn.png' : 'AutoSteerOff.png');
   RN.passive.setAttribute('aria-pressed', passiveOn ? 'true' : 'false');

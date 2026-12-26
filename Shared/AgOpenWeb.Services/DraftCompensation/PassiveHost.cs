@@ -13,6 +13,27 @@ namespace AgOpenWeb.Services.DraftCompensation;
 /// <summary>Host-loop commands and results for passive guidance. Never called by the GPS worker.</summary>
 public static class PassiveHost
 {
+    public static void WheelOff(ConfigurationStore config)
+    {
+        config.Tool.ContinuousDraftEnabled = false;
+        config.Simulator.ClearLiveSession();
+        config.Simulator.Preview = null;
+    }
+
+    // A single explicit wheel tap creates the engagement and predictive session.
+    // Never retain a pending request if calibration or geometry is missing.
+    public static void WheelOn(ConfigurationStore config, bool live)
+    {
+        var sim = config.Simulator;
+        var tool = config.Tool;
+        if (!tool.PassiveMaster || live == sim.Enabled || tool.ContinuousDraftEnabled ||
+            sim.LiveTest is { Seconds: < 0 } || sim.Preview is { Seconds: < 0 }) return;
+        tool.ContinuousDraftEnabled = true;
+        SelectPredictive(config, live);
+        if (sim.Predictive is not { } session || !ReferenceEquals(session.Arm, tool.CapturePassiveArm()))
+            WheelOff(config);
+    }
+
     // RemoteServerWiring posts commands to the host before dispatching here.
     public static void ApplyDrillCommand(ConfigurationStore config, bool simulatorEnabled,
         bool drivingSteering, string cmd, string arg)
@@ -34,12 +55,16 @@ public static class PassiveHost
                 }
                 break;
             case "sim.preview":
+                if (!config.Tool.PassiveMaster) return;
+                if (arg == "wheel") { WheelOn(config, false); return; }
+                if (arg == "calibrate") config.Tool.ContinuousDraftEnabled = true;
                 if (arg == "predict" && sim.Preview is not { Seconds: < 0 })
                     SelectPredictive(config, false);
                 else if (arg == "off" || arg == "calibrate")
                 {
                     sim.Predictive = null;
                     DrillCalibration.Request(config, arg);
+                    if (sim.Preview is not { Seconds: < 0 }) config.Tool.ContinuousDraftEnabled = false;
                 }
                 else DrillCalibration.Request(config, arg);
                 break;
@@ -77,7 +102,13 @@ public static class PassiveHost
     {
         var sim = config.Simulator;
         if (sim.Enabled) return;
-        if (action == "off") { sim.ClearLiveSession(); return; }
+        if (action == "wheel") { WheelOn(config, true); return; }
+        if (action == "off") { WheelOff(config); return; }
+        if (!config.Tool.PassiveMaster) return;
+        if (action == "measure" && sim.Predictive != null) return;
+        if (action == "measure" &&
+            Models.Tool.RigGeometry.Mount(config.Tool) == Models.Tool.ToolMount.Trailing &&
+            config.Tool.TrailingHitchLength > .5) config.Tool.ContinuousDraftEnabled = true;
         var arm = config.Tool.CapturePassiveArm();
         if (arm == null || Models.Tool.RigGeometry.Mount(config.Tool) != Models.Tool.ToolMount.Trailing
             || config.Tool.TrailingHitchLength <= .5) return;
@@ -111,6 +142,8 @@ public static class PassiveHost
             sim.ClearLiveSession();
             return null;
         }
+        if (change.Next is not { Seconds: < 0 } && sim.Predictive == null)
+            config.Tool.ContinuousDraftEnabled = false;
         if (change.Next is not { Seconds: > 0, Baseline: { } baseline } completed)
         {
             if (live) sim.LiveTest = change.Next;

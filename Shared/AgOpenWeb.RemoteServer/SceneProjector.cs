@@ -910,7 +910,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth,
                 FeatureSwitches.PassiveGuidance && t.ContinuousDraftEnabled, t.ImplementGpsAntennaForeAft, t.ImplementGpsAntennaRight,
                 t.ImplementGpsAntennaHeight, t.DraftMaximumOffsetMeters, t.AllowPandaTilt, _config.Simulator.Drill, CalibrationStatus(),
-                t.CurveCompensation, t.PassiveAggressiveness),
+                t.CurveCompensation, t.PassiveAggressiveness, t.PassiveMaster),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
@@ -1020,6 +1020,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (_config.Simulator.Drill?.GetHashCode() ?? 0);
         h = h * 31 + (t.CurveCompensation ? 1 : 0);
         h = h * 31 + t.PassiveAggressiveness;
+        h = h * 31 + (t.PassiveMaster ? 1 : 0);
         h = h * 31 + (t.AllowPandaTilt ? 1 : 0);
         h = h * 31 + t.ImplementGpsAntennaForeAft.GetHashCode();
         h = h * 31 + t.ImplementGpsAntennaRight.GetHashCode();

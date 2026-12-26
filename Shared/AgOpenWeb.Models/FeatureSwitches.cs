@@ -100,7 +100,7 @@ public static class FeatureSwitches
     }
 
     public static bool IsPassiveSetting(ReadOnlySpan<char> key) =>
-        key is "tool.continuousDraftEnabled" or "tool.curveCompensation" or "tool.passiveAggressiveness"
+        key is "tool.passiveMaster" or "tool.continuousDraftEnabled" or "tool.curveCompensation" or "tool.passiveAggressiveness"
             or "tool.allowPandaTilt" or "tool.implementGpsAntennaForeAft" or "tool.implementGpsAntennaRight"
             or "tool.implementGpsAntennaHeight" or "tool.draftMaximumOffsetMeters";
 

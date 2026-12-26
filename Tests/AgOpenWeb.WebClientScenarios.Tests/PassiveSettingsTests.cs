@@ -92,14 +92,13 @@ public partial class WebClientScenarioTests
             await page.Locator("#vth-toolconfig").TapAsync();
             await page.Locator("#toolcfg [data-tab='tcs-passive']").TapAsync();
 
-            const string enabled = "tool.continuousDraftEnabled";
-            var toggle = page.Locator($"#tcs-passive button[data-key='{enabled}']");
-            Assert.That(await toggle.TextContentAsync(), Is.EqualTo("Off"));
+            var toggle = page.Locator("#tcs-passive button[data-key='tool.passiveMaster']");
+            Assert.That(await toggle.TextContentAsync(), Is.EqualTo("On"));
             await toggle.TapAsync();
-            Assert.That(await screen.WaitForAsync("document.querySelector('#tcs-passive .cfg-tgl').classList.contains('active')", 5000), Is.True);
-            Assert.That(await rig.ReadAsync(() => rig.Store.Tool.ContinuousDraftEnabled), Is.True);
+            Assert.That(await screen.WaitForAsync("!config.tool.passiveMaster && document.getElementById('rn-passive').hidden", 5000), Is.True);
+            Assert.That(await rig.ReadAsync(() => rig.Store.Tool.ContinuousDraftEnabled), Is.False);
             await toggle.TapAsync();
-            Assert.That(await screen.WaitForAsync("!document.querySelector('#tcs-passive .cfg-tgl').classList.contains('active')", 5000), Is.True);
+            Assert.That(await screen.WaitForAsync("config.tool.passiveMaster && !document.getElementById('rn-passive').hidden", 5000), Is.True);
             Assert.That(await rig.ReadAsync(() => rig.Store.Tool.ContinuousDraftEnabled), Is.False);
 
             await page.Locator("#tcs-passive .drill-gain button").First.TapAsync();

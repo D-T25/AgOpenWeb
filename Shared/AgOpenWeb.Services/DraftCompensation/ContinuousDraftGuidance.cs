@@ -17,7 +17,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private readonly Func<DateTime> _utcNow;
     private DateTime _lastFixProcessedUtc;
     internal DateTime ProcessedUtc => _lastFixProcessedUtc;
-    private bool _contextReady, _usingPandaTilt, _usingSimulator;
+    private bool _monitorOnly, _contextReady, _usingPandaTilt, _usingSimulator;
     private TrackModel? _trackContext;
     private LocalPlane? _planeContext;
     private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
@@ -100,18 +100,19 @@ public sealed class ContinuousDraftGuidance : IDisposable
         bool enabled, bool autoSteerEngaged, bool reversing, bool inTurn,
         double antennaForeAftMeters, double antennaRightMeters, double maximumOffsetMeters,
         double antennaHeightMeters = 0, System.Collections.Generic.IReadOnlyList<Vec3>? nominalCurve = null,
-        bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null)
+        bool allowPandaTilt = false, ImplementGpsFix? simulatedFix = null, bool monitorOnly = false)
     {
         ImplementGpsFix? fix = simulatedFix ?? _receiver.LatestFix;
         ObservedFix = fix;
         double fixAge = fix == null ? double.PositiveInfinity : (_utcNow() - fix.ReceivedUtc).TotalSeconds;
         bool isCurve = PassiveCurvePass.Supports(track) && nominalCurve is { Count: >= 3 };
-        bool eligible = enabled && autoSteerEngaged && (track.IsABLine || isCurve) && !reversing && !inTurn
-            && localPlane != null && fix != null && fix.FixQuality == 4 && !fix.ImuUnavailable
+        bool eligible = enabled && (track.IsABLine || isCurve)
+            && (monitorOnly || (autoSteerEngaged && !reversing && !inTurn))
+            && localPlane != null && fix != null && (monitorOnly ? fix.FixQuality is >= 1 and <= 5 : fix.FixQuality == 4) && !fix.ImuUnavailable
             && double.IsFinite(antennaForeAftMeters) && double.IsFinite(antennaRightMeters)
             && double.IsFinite(antennaHeightMeters) && antennaHeightMeters >= 0
             && fixAge >= -0.2 && fixAge <= 1.25
-            && tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7
+            && (monitorOnly || (tractorSpeedMetersPerSecond >= 0.7 && fix.SpeedMetersPerSecond >= 0.7))
             && track.Points.Count >= 2;
 
         lock (_gate)
@@ -131,7 +132,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
 
             bool usePandaTilt = antennaHeightMeters > 0 && allowPandaTilt && fix.IsPanda;
             bool changed = _contextReady
-                && (_usingSimulator != (simulatedFix != null) || _usingPandaTilt != usePandaTilt
+                && (_monitorOnly != monitorOnly || _usingSimulator != (simulatedFix != null) || _usingPandaTilt != usePandaTilt
                     || !ReferenceEquals(_trackContext, track)
                     || !ReferenceEquals(_planeContext, localPlane)
                     || Math.Abs(_lineOffsetContext - selectedLineOffset) > 1e-9
@@ -142,6 +143,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             if (changed) ResetCore();
             if (!_contextReady)
             {
+                _monitorOnly = monitorOnly;
                 _usingSimulator = simulatedFix != null;
                 _usingPandaTilt = usePandaTilt;
                 _trackContext = track;

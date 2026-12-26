@@ -516,14 +516,13 @@
       </div>
       <div id="tcs-passive" class="cfg-body" data-strip="tc-sub" hidden>
         <div class="cfg-grid">
-          <label>Passive implement guidance</label><button class="cfg-tgl" data-key="tool.continuousDraftEnabled">Off</button>
+          <label>Passive implement guidance</label><button class="cfg-tgl" data-key="tool.passiveMaster">Off</button>
           <label>Aggressiveness</label><div class="drill-gain" role="group" aria-label="Implement aggressiveness"><button aria-label="Decrease aggressiveness">−</button><output>100%</output><button aria-label="Increase aggressiveness">+</button></div>
           <label>Curve Compensation</label><button class="cfg-tgl" data-key="tool.curveCompensation">Off</button>
           <label>Implement Response Calibration</label><button id="preview-cal" class="cfg-act">Calibrate Implement</button>
         </div>
         <div id="drill-status" role="status">Not calibrated</div>
         <div class="cfg-note" id="drill-help"></div>
-        <button id="predictive-path" class="cfg-act" hidden>Use predictive feedback</button>
         <div class="cfg-note" id="response-mode"></div>
         <button id="guidance-record" class="cfg-act" disabled>Record Guidance Test</button>
         <div id="guidance-record-status" class="cfg-note" role="status" style="overflow-wrap:anywhere"></div>
@@ -1743,7 +1742,7 @@
     <button id="rn-isobus" class="rn-btn" style="display:none"><img id="rn-isobus-i" class="rn-ic" alt="ISOBUS section control"></button>
     <button id="rn-youturn" class="rn-btn"><img id="rn-youturn-i" class="rn-ic" alt="U-Turn"></button>
     <button id="rn-steer" class="rn-btn"><img id="rn-steer-i" class="rn-ic" alt="AutoSteer"></button>
-    <button id="rn-passive" class="rn-btn" title="Passive implement guidance" aria-label="Passive implement guidance" aria-pressed="false"><img id="rn-passive-i" class="rn-ic" src="/icons/AutoSteerOff.png" alt=""><span aria-hidden="true">T</span></button>
+    <button hidden id="rn-passive" class="rn-btn" title="Passive implement guidance" aria-label="Passive implement guidance" aria-pressed="false"><img id="rn-passive-i" class="rn-ic" src="/icons/AutoSteerOff.png" alt=""><span aria-hidden="true">T</span></button>
     <div id="rn-readonly"></div>
   </div>
   <!-- Lower-right: roll gauge (SVG) + camera pad. -->

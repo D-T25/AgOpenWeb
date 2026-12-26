@@ -135,6 +135,7 @@ public static class ToolProfileJsonService
                 TrailingHitchLength = store.Tool.TrailingHitchLength,
                 TankTrailingHitchLength = store.Tool.TankTrailingHitchLength,
                 TrailingToolToPivotLength = store.Tool.TrailingToolToPivotLength,
+                PassiveMaster = store.Tool.PassiveMaster,
                 ContinuousDraftEnabled = false, // arming is an operator action, never a saved preset
                 CurveCompensation = store.Tool.CurveCompensation,
                 PassiveAggressiveness = store.Tool.PassiveAggressiveness,
@@ -225,6 +226,7 @@ public static class ToolProfileJsonService
         store.Tool.TankTrailingHitchLength = dto.Tool?.TankTrailingHitchLength ?? 3.0;
         store.Tool.TrailingToolToPivotLength = dto.Tool?.TrailingToolToPivotLength ?? 0.0;
         store.Tool.ContinuousDraftEnabled = false;
+        store.Tool.PassiveMaster = dto.Tool?.PassiveMaster ?? true;
         store.Simulator.Preview = null;
         store.Tool.CurveCompensation = dto.Tool?.CurveCompensation ?? false;
         store.Tool.PassiveAggressiveness = dto.Tool?.PassiveAggressiveness ?? 100;
@@ -370,6 +372,7 @@ public static class ToolProfileJsonService
         public double TrailingHitchLength { get; set; }
         public double TankTrailingHitchLength { get; set; }
         public double TrailingToolToPivotLength { get; set; }
+        public bool? PassiveMaster { get; set; }
         public bool? ContinuousDraftEnabled { get; set; }
         public SimulatorConfig.Calibration? SimulatorCalibration { get; set; }
         public bool? CurveCompensation { get; set; }

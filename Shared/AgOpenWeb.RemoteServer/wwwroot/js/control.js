@@ -116,7 +116,17 @@ if (rnRoot) {
   }
   function togglePassive() {
     hideGain();
-    if (iHoldControl && config?.tool) cfgSend('tool.continuousDraftEnabled', config.tool.continuousDraftEnabled ? '0' : '1');
+    const tool = config?.tool;
+    if (!iHoldControl || !tool?.passiveMaster) return;
+    if (tool.continuousDraftEnabled) return transport.send('passive.response|off');
+    if (!statusBar) return;
+    if (tool.type !== 3 || !(tool.trailingHitchLength > .5))
+      return showToast('Select a trailing implement and check hitch length.');
+    if (!statusBar.simEnabled && !(tool.previewSeconds > 0))
+      return showToast('Calibrate this implement in Tool Configuration → Passive first.');
+    if (!statusBar.simEnabled && (!tick?.op?.autoSteer || !tick.implementGpsErrorValid))
+      return showToast('Check implement GPS and engage AutoSteer first.');
+    transport.send(statusBar.simEnabled ? 'sim.preview|wheel' : 'passive.response|wheel');
   }
   passive.addEventListener('pointerdown', e => {
     if (!iHoldControl || !e.isPrimary || e.button !== 0) return;
@@ -174,20 +184,6 @@ calibrationBtn.onclick = () => {
           !(config.tool.previewSeconds < 0)) transport.send('passive.response|measure');
     });
 };
-const pathButton = document.getElementById('predictive-path');
-pathButton.onclick = () => {
-  if (!statusBar || !iHoldControl || pathButton.disabled) return;
-  const selected = config.tool.previewStatus?.startsWith('Predictive ');
-  if (statusBar.simEnabled) return transport.send('sim.preview|' + (selected ? 'off' : 'predict'));
-  if (selected) return transport.send('passive.response|off');
-  showConfirm('Arm predictive feedback on the tractor?',
-    `Enable experimental live steering for this T-wheel engagement. Path allowance up to ${Math.min(1, config.tool.draftMaximumOffsetMeters).toFixed(2)} m. Feedback can use the full combined target limit of ${config.tool.draftMaximumOffsetMeters.toFixed(2)} m. Target rate up to 0.20 m/s. Actual travel can exceed the target. Check clearance and be ready to disengage.`,
-    () => {
-      if (iHoldControl && statusBar && !statusBar.simEnabled && !pathButton.disabled &&
-          tick?.implementGpsErrorValid && config.tool.previewSeconds > 0)
-        transport.send('passive.response|predict');
-    });
-};
 const passiveGains = [...document.querySelectorAll('.drill-gain')].map(el => ({
   out:el.querySelector('output'), buttons:el.querySelectorAll('button')
 }));
@@ -221,7 +217,7 @@ function renderPassiveControls() {
   const t = config?.tool;
   if (!t) return;
   const popup = document.getElementById('gain-popup');
-  if (!iHoldControl) popup.hidden = true;
+  if (!iHoldControl || !t.passiveMaster) popup.hidden = true;
   if (popup.hidden && !document.getElementById('tcs-passive').offsetWidth) return;
   const gain = t.passiveAggressiveness;
   for (const {out,buttons} of passiveGains) {
@@ -231,10 +227,11 @@ function renderPassiveControls() {
   }
   const running = t.previewSeconds < 0;
   const sim = !!statusBar?.simEnabled;
-  const reason = !statusBar ? 'Waiting for receiver status.'
+  const reason = !t.passiveMaster ? 'Enable passive guidance to calibrate.'
+    : !statusBar ? 'Waiting for receiver status.'
     : t.type !== 3 || t.trailingHitchLength <= .5 ? 'Select a trailing tool and enter its hitch length.'
     : sim && activeDrill().slice(0,2).some(Boolean) ? 'Apply Level in SIM → Drill first.'
-    : !tick?.implementGpsErrorValid || scene?.toolPass?.length !== 2 ? 'Drive a straight AB pass with Passive and AutoSteer on.'
+    : !tick?.op?.autoSteer || !tick.implementGpsErrorValid || scene?.toolPass?.length !== 2 ? 'Drive a straight AB pass with AutoSteer on.'
     : Math.abs(tick.implementCrossTrackError) > .025 ? 'Wait for the drill to center.' : '';
   calibrationBtn.disabled = !iHoldControl || (!running && !!reason);
   const status = document.getElementById('drill-status');
@@ -247,16 +244,12 @@ function renderPassiveControls() {
   }
   const help = document.getElementById('drill-help');
   const selected = !!message?.startsWith('Predictive ');
-  pathButton.hidden = !statusBar;
-  pathButton.disabled = !iHoldControl || (!selected && (running || !tick?.implementGpsErrorValid ||
-    t.type !== 3 || t.trailingHitchLength <= .5 || (!sim && !(t.previewSeconds > 0))));
-  pathButton.textContent = selected ? 'Disarm predictive feedback' : sim ? 'Try predictive feedback' : 'Arm predictive feedback';
   if (selected) calibrationBtn.disabled = true;
-  document.getElementById('response-mode').textContent = selected
-    ? 'Curve Compensation adds the calculated tractor path. Disarm predictive feedback before recalibrating.'
-    : sim
-    ? 'SIM only. Simulated measurements cannot enable live prediction.'
-    : 'Live calibration steers right and left. Arm predictive feedback after calibration. Until armed, the T wheel monitors implement error only.';
+  document.getElementById('response-mode').textContent = !t.passiveMaster
+    ? 'Monitoring only. Enable passive guidance to show the T wheel.'
+    : selected ? 'T wheel on. Tap it to stop passive correction.'
+    : sim ? 'Tap the T wheel to start simulated correction.'
+    : 'Live calibration steers right and left. After calibration the T wheel starts and stops correction.';
   const note = selected ? (sim ? 'SIM estimates implement lag from drawbar length and speed.' :
     'Experimental live steering. Disengage AutoSteer for unexpected movement.') : running ? (sim ? 'Hold steady speed through both tests.' : 'Stay on one straight pass at steady speed. Do not force a steering change.')
     : reason || (sim ? 'Tests 25 cm of right drift, then left drift.' : 'Center on a clear test pass at 0.7–3 m/s. Hold steady speed.');

@@ -140,7 +140,11 @@ Use **Vehicle & Tool → Tool Configuration → Passive** for
 [antenna measurements and limits](PASSIVE_GUIDANCE_README.md#settings).
 With SIM off, **Calibrate Implement** requests confirmation before steering the real tractor.
 Review [live calibration](PASSIVE_GUIDANCE_README.md#live-implement-response-calibration) first.
-**Arm predictive feedback** selects continuous correction for this T engagement. Enable **Curve Compensation** for the calculated tractor path. **Disarm predictive feedback** returns to monitoring. Tractor AutoSteer may remain engaged.
+The passive guidance master hides the T wheel and cancels correction when off.
+Turning the master on restores the wheel without engaging it. A single T-wheel tap
+starts predictive correction with a matching calibration. Tap again to stop.
+The implement lightbar can remain active with both controls off.
+Enable **Curve Compensation** for the calculated tractor path.
 
 ### On-map overlay buttons
 

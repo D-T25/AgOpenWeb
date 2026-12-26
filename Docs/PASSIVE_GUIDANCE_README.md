@@ -6,9 +6,9 @@ Passive guidance keeps the selected pass fixed. It moves the tractor's steering 
 sideways as needed to bring a trailing implement back onto the pass. The controller does
 not steer the implement directly.
 
-> **Experimental.** Field validation is pending. The T wheel enables implement monitoring.
+> **Experimental.** Field validation is pending. One T-wheel tap can change real steering.
 > Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
-> requires a matching live calibration and explicit arming for each engagement.
+> requires a matching live calibration. The T wheel starts and stops correction.
 
 ## Quick start
 
@@ -16,12 +16,12 @@ not steer the implement directly.
 2. Open **Tool Configuration → Passive**. Check the implement geometry, antenna measurements and maximum correction under **Antenna and correction limits**.
 3. For a software trial, open the [drill simulator](#drill-simulator) with steering hardware disconnected. For receiver setup, see [GPS connection](#gps-connection). The implement uses UDP **9990**.
 4. Check the [conditions for correction](#when-correction-runs). On the display holding control, tap the **T wheel** below AutoSteer to toggle Passive. Hold it for about half a second to adjust aggressiveness.
-5. For corrections, follow [Predictive feedback](#predictive-feedback). The T wheel alone monitors the implement.
+5. For corrections, follow [Predictive feedback](#predictive-feedback). Leave the T wheel off to monitor only.
 6. Watch the [implement lightbar](#lightbars) to see where the drill is relative to the pass. The antenna globe can appear with Passive off. It shows position availability, not RTK quality.
 
 **If the implement loses its fix**, Passive disengages. Tractor guidance can continue
 on its normal target while its own requirements are met. Once the implement signal
-is healthy, check the drill position and tap the T wheel and arm Predictive again when safe. Signal
+is healthy, check the drill position and tap the T wheel again when safe. Signal
 recovery alone leaves Passive off.
 
 ## Record a guidance test
@@ -90,8 +90,12 @@ message or more than 1.25 seconds without a new fix clears the live globe.
 
 The controller compares the implement working point against the selected pass,
 including the pass offset and nudge on saved curves. It adjusts only the tractor
-target. The T wheel and the Passive switch in Tool Configuration control the same
-setting. Enabling the feature at startup leaves correction disengaged.
+target. The Passive switch in Tool Configuration is a per-tool master. Off hides the T
+wheel, stops calibration and clears correction. On shows the wheel without engaging it.
+Profiles without a saved master setting show the wheel by default. Loading a profile
+always starts with correction off. The implement lightbar remains available in both
+states when the lightbar is enabled and a usable implement fix and pass are available.
+Monitoring does not require AutoSteer. A displayed distance does not certify RTK quality.
 
 ## Drill simulator
 
@@ -132,7 +136,7 @@ Inside trim adds up to 5 cm outward, limited to 25% of geometric offset.
 
 To measure the delay, select a trailing implement with hitch-to-wheel distance above
 0.5 m. Disable simulator control of real steering. Apply Level in SIM → Drill and drive
-a straight AB pass at steady working speed with AutoSteer and Passive engaged. When centered,
+a straight AB pass at steady working speed with AutoSteer engaged, the master on and the T wheel off. When centered,
 tap **Calibrate Implement** on the Passive tab. The simulator briefly introduces 25 cm of
 right drift, clears it, waits for two seconds of centered travel, then applies 25 cm of
 left drift. Hold steady speed throughout. Each test times tractor motion opposite the
@@ -149,7 +153,7 @@ Cancel removes the test target and allows ordinary guidance to continue.
 
 With SIM off, select the tractor and trailing tool profiles and verify antenna and hitch
 measurements. Both receivers must have RTK fix. On a clear straight AB pass with
-AutoSteer and Passive engaged, maintain 0.7–3 m/s. Start centered, select **Calibrate
+AutoSteer engaged, the master on and the T wheel off, maintain 0.7–3 m/s. Start centered, select **Calibrate
 Implement** on the Passive tab and review the steering confirmation.
 
 1. After two seconds centered, the tractor target moves 10 cm right of its normal
@@ -188,12 +192,12 @@ Disengage AutoSteer if motion is unexpected. A target limit does not guarantee c
 
 1. With SIM off, select the correct equipment pair. Complete the two-sided live
    calibration above. A simulated result cannot enable this mode.
-2. With AutoSteer and the T wheel engaged, open **Tool Configuration → Passive**.
+2. With AutoSteer engaged and the T wheel off, enable the master in **Tool Configuration → Passive**.
    Enable **Curve Compensation** for a calculated tractor path on saved curves.
-3. Select **Arm predictive feedback** and confirm. Check for **Predictive live ·
+3. Tap the **T wheel** once. Check for **Predictive live ·
    calculated path**. With Curve Compensation off the display says **feedback only**.
    The aggressiveness buttons adjust feedback strength while driving.
-4. **Disarm predictive feedback** returns the passive target to zero. Tractor AutoSteer
+4. Tapping **T** again returns the passive target to zero. Tractor AutoSteer
    may stay engaged and steer toward its nominal pass. There is no fallback controller.
 
 Predictive feedback updates on fresh implement fixes. It estimates movement still
@@ -210,7 +214,7 @@ faster as the previous filtered error grows from 8 to 33 mm. On curves with Curv
 Compensation enabled, this adaptation fades out as either the calculated or applied
 preview reaches 25 mm in magnitude. It returns as both fall toward zero. With Curve
 Compensation off, curved tracks retain the original feedback. Repeated implement
-fixes do not trigger extra corrections. The T wheel alone monitors implement error.
+fixes do not trigger extra corrections. The T wheel toggles predictive correction.
 
 **Predictive correction limits** apply in live and virtual predictive mode. Check
 **Maximum tractor correction** and clearance before arming. A previous setup with a
@@ -238,10 +242,9 @@ implement and disengage AutoSteer if tracking is unacceptable.
 The predictive selection lasts for one T-wheel engagement. Live loss of eligibility
 (including a turn, reverse, AutoSteer disengagement, speed below 0.7 m/s, invalid
 RTK, an implement fix older than 0.5 seconds or changed calibration geometry)
-clears the target and disarms Passive. Resolve the issue, re-engage the T wheel and
-confirm predictive feedback again. Normal tractor guidance may continue.
+clears the target and disarms Passive. Resolve the issue and tap the T wheel again when safe. Normal tractor guidance may continue.
 
-**Try predictive feedback** in software SIM estimates implement lag from drawbar
+The T wheel in software SIM estimates implement lag from drawbar
 length and speed. It uses the matching simulator tractor calibration or a 1.2 s
 default. The selection clears on mode changes. It is unavailable when SIM drives
 a steering module.
@@ -366,7 +369,7 @@ Open **Tool Config → Passive**:
 
 | Setting | Meaning | Default / range |
 |---|---|---|
-| Passive implement guidance | Enable monitoring with the T wheel. Turning it off clears correction | Off by default |
+| Passive implement guidance | Show or hide the T wheel. Turning the master off clears correction | Visible by default, correction off |
 | Aggressiveness | Strength of implement correction | 100% by default, 50% to 150% in whole percentages |
 | Antenna forward / rearward | Signed distance from implement working point to antenna; forward is positive | −20 m to +20 m |
 | Antenna right / left | Signed distance; right is positive | −10 m to +10 m |
@@ -401,7 +404,7 @@ Light Bar display settings.
 
 Correction is applied only when all of these are true:
 
-- AutoSteer and the T wheel are engaged and Predictive is armed for this trailing tool.
+- AutoSteer, the master and the T wheel are on for this trailing tool.
 - Live prediction requires matching live calibration and a fix no older than 0.5 seconds.
 - The tractor is moving forward on an AB line or supported saved curve.
 - The tractor and implement are moving at least 0.7 m/s.

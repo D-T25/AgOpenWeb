@@ -129,8 +129,9 @@ public class PredictivePathTests
         c.Simulator.Enabled = false;
         c.Simulator.LiveCalibration = new(1,SimulatorConfig.ResponseSettings.Capture(c),1,1,3,3);
         c.Tool.DraftMaximumOffsetMeters = .1;
+        c.Tool.ContinuousDraftEnabled = false;
+        PassiveHost.LiveCommand(c,"wheel");
         var arm = c.Tool.CapturePassiveArm();
-        PassiveHost.LiveCommand(c,"predict");
         Assert.That(c.Simulator.Predictive?.Live,Is.True);
         var track = cause=="curve" ? TrackModel.FromCurve("arc",Arc(1),false)
             : TrackModel.FromABLine("AB",new Vec3(-.2,-100,0),new Vec3(-.2,100,0));
@@ -139,7 +140,7 @@ public class PredictivePathTests
         var guidance = new GuidanceStep(c,null!,null!,null!,null!);
         var now = DateTime.UtcNow;
         using var service = new PassiveGuidanceService(c,()=>now);
-        double Fix(bool interrupt=false, bool repeat=false)
+        double Fix(bool interrupt=false, bool repeat=false, bool manual=false)
         {
             now=now.AddMilliseconds(100);
             if (interrupt && cause=="loss") now=now.AddSeconds(2);
@@ -153,7 +154,7 @@ public class PredictivePathTests
             }
             return service.Update(guidance,new Position { Speed=2 },track,plane,0,0,0,2,0,
                 default,0,true,!(interrupt && cause=="rtk"),false,false,true,true,
-                !(interrupt && cause=="steering"),interrupt && cause=="reverse",interrupt && cause=="turn",false,default);
+                !manual && !(interrupt && cause=="steering"),interrupt && cause=="reverse",interrupt && cause=="turn",false,default);
         }
         Fix();
         var target = Fix();
@@ -178,7 +179,20 @@ public class PredictivePathTests
         if (cause=="geometry") c.Tool.TrailingHitchLength = 7;
         if (cause=="off") PassiveHost.LiveCommand(c,"off");
         Assert.That(Fix(true),Is.Zero);
-        if (cause=="off") Assert.That(service.Active,Is.True);
+        if (cause=="off")
+        {
+            Assert.That(service.Active,Is.False);
+            Assert.That(service.Feedback.HasValidImplementError,Is.True);
+            c.Tool.PassiveMaster = false;
+            PassiveHost.LiveCommand(c, "wheel");
+            Assert.That(c.Tool.ContinuousDraftEnabled, Is.False);
+            Assert.That(Fix(manual:true), Is.Zero);
+            Assert.That(service.Feedback.HasValidImplementError, Is.True);
+            Assert.That(Math.Abs(service.Feedback.ImplementCrossTrackErrorMeters), Is.GreaterThan(.1));
+            c.Tool.PassiveMaster = true;
+            Assert.That(Fix(), Is.Zero);
+            Assert.That(c.Simulator.Predictive, Is.Null);
+        }
         else
         {
             Assert.That(service.Change.Disarm,Is.SameAs(arm));

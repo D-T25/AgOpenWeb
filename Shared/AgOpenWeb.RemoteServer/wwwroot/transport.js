@@ -470,6 +470,7 @@ window.RemoteTransport = {
           if (dv.byteLength - o >= 32) tool.drill = [f64(), f64(), f64(), f64()];
           if (dv.byteLength - o >= 8) { tool.previewSeconds = f64(); tool.previewStatus = str(); }
           if (dv.byteLength - o >= 5) Object.assign(tool, { curveCompensation: !!u8(), passiveAggressiveness: i32() });
+          tool.passiveMaster = o < dv.byteLength && !!u8();
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer });
           break;
         }

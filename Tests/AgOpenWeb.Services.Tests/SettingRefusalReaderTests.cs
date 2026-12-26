@@ -131,6 +131,18 @@ public class SettingRefusalReaderTests
     }
 
     [Test]
+    public void Passive_master_is_saved_without_engagement()
+    {
+        var saved = new ConfigurationStore();
+        saved.Tool.PassiveMaster = false;
+        ToolProfileJsonService.Save(_tools, "Monitor", saved);
+        _store.Tool.ContinuousDraftEnabled = true;
+        Assert.That(ToolProfileJsonService.Load(_tools, "Monitor", _store), Is.True);
+        Assert.That(_store.Tool.PassiveMaster, Is.False);
+        Assert.That(_store.Tool.ContinuousDraftEnabled, Is.False);
+    }
+
+    [Test]
     public void Loading_a_tool_always_disarms_passive_even_if_the_file_requests_engagement()
     {
         var saved = new ConfigurationStore();

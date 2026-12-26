@@ -101,6 +101,18 @@ public class ToolConfig : SettingsObject
         set => Set(ref _trailingToolToPivotLength, value);
     }
 
+    // Saved visibility/permission only. The wheel engagement is always transient.
+    private bool _passiveMaster = true;
+    public bool PassiveMaster
+    {
+        get => _passiveMaster;
+        set
+        {
+            if (!value) ContinuousDraftEnabled = false;
+            SetProperty(ref _passiveMaster, value);
+        }
+    }
+
     // A delayed GPS result can only disarm the engagement it observed.
     private volatile object? _passiveArm;
     public object? CapturePassiveArm() => _passiveArm;
@@ -110,7 +122,7 @@ public class ToolConfig : SettingsObject
         get => _passiveArm != null;
         set
         {
-            if (value == ContinuousDraftEnabled) return;
+            if ((value && !PassiveMaster) || value == ContinuousDraftEnabled) return;
             _passiveArm = value ? new object() : null;
             OnPropertyChanged(nameof(ContinuousDraftEnabled));
         }

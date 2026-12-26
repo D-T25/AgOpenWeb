@@ -184,9 +184,13 @@ public static partial class RemoteServerWiring
             case "tool.offset": if (D(out var t8)) tool.Offset = t8; return;
             case "tool.overlap": if (D(out var t9)) tool.Overlap = t9; return;
             case "tool.trailingToolToPivotLength": if (D(out var t10)) tool.TrailingToolToPivotLength = t10; return;
+            case "tool.passiveMaster":
+                tool.PassiveMaster = B();
+                if (!tool.PassiveMaster) AgOpenWeb.Services.DraftCompensation.PassiveHost.WheelOff(store);
+                return;
             case "tool.continuousDraftEnabled":
-                tool.ContinuousDraftEnabled = B();
-                if (!tool.ContinuousDraftEnabled) store.Simulator.ClearLiveSession();
+                // An old settings client can stop correction, never start it.
+                if (!B()) AgOpenWeb.Services.DraftCompensation.PassiveHost.WheelOff(store);
                 return;
             case "tool.curveCompensation":
                 tool.CurveCompensation = B();

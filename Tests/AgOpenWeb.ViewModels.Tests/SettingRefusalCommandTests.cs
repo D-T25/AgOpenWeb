@@ -35,6 +35,28 @@ public class SettingRefusalCommandTests
     private string? ConfigSet(string key, string value) => RemoteServerWiring.ApplyCheckedConfigSet(_store, _cfg, key, value);
 
     [Test]
+    public void PassiveMasterCancelsWheelAndCannotEngageIt()
+    {
+        var t = _store.Tool;
+        t.SetToolType("trailing");
+        t.TrailingHitchLength = 6;
+        _store.Simulator.Enabled = true;
+        void Tap() => AgOpenWeb.Services.DraftCompensation.PassiveHost.ApplyDrillCommand(
+            _store, true, false, "sim.preview", "wheel");
+        Tap();
+        Assert.That(_store.Simulator.Predictive, Is.Not.Null);
+        Assert.That(ConfigSet("tool.passiveMaster", "0"), Is.Null);
+        Tap();
+        Assert.That(t.ContinuousDraftEnabled, Is.False);
+        Assert.That(_store.Simulator.Predictive, Is.Null);
+        Assert.That(ConfigSet("tool.passiveMaster", "1"), Is.Null);
+        Assert.That(t.ContinuousDraftEnabled, Is.False);
+        Assert.That(_store.Simulator.Predictive, Is.Null);
+        Tap();
+        Assert.That(t.ContinuousDraftEnabled, Is.True);
+    }
+
+    [Test]
     public void Passive_settings_refuse_malformed_commands_without_changing_the_tool()
     {
         _store.Tool.ContinuousDraftEnabled = true;

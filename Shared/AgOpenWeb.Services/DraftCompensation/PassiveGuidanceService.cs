@@ -120,7 +120,8 @@ public sealed class PassiveGuidanceService : IDisposable
         double nominalOffset = 0;
         double draftOffset = 0;
         // Passive feedback needs both receivers RTK fixed, even if ordinary steering accepts float.
-        if (Active && supportedPass && track != null && (simulatorEnabled ? hasToolPosition && (!config.Tool.IsToolTrailing || isToolReady) : tractorFixed))
+        if (supportedPass && track != null && !lost &&
+            (!simulatorEnabled || (hasToolPosition && (!config.Tool.IsToolTrailing || isToolReady))))
         {
             var tool = config.Tool;
             nominalOffset = Models.Track.PassGeometry.Offset(track!, passNumber,
@@ -130,10 +131,10 @@ public sealed class PassiveGuidanceService : IDisposable
                 : null;
             nominalCurve = guidance.NominalCurvePass(track, passNumber, nudgeOffset);
             draftOffset = _draftGuidance.Update(pos.Speed, driftedEasting, driftedNorthing,
-                track!, headingPlane, nominalOffset, Active, autoSteerEngaged,
+                track!, headingPlane, nominalOffset, !simulatorEnabled || simulatedFix != null, autoSteerEngaged,
                 reverse, isInYouTurn, tool.ImplementGpsAntennaForeAft,
                 tool.ImplementGpsAntennaRight, tool.DraftMaximumOffsetMeters,
-                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix);
+                tool.ImplementGpsAntennaHeight, nominalCurve, tool.AllowPandaTilt, simulatedFix, monitorOnly: !Active);
         }
         else
         {
@@ -174,7 +175,7 @@ public sealed class PassiveGuidanceService : IDisposable
             var tool = config.Tool;
             bool eligible = session.Live
                 ? liveValid && !testing && sim.LiveReady(config) && ReferenceEquals(session.Calibration, measured)
-                : Active && !lost && preview is not { Seconds: < 0 } && !isInYouTurn && !isYouTurnTriggered;
+                : Active && autoSteerEngaged && !reverse && !lost && preview is not { Seconds: < 0 } && !isInYouTurn && !isYouTurnTriggered;
             if (eligible && !ReferenceEquals(_failedPathArm, arm) && track != null &&
                 Feedback.HasValidImplementError && session.Rig == RigGeometry.Stamp(config.Vehicle, tool) &&
                 session.AntennaRight == tool.ImplementGpsAntennaRight && session.AntennaForward == tool.ImplementGpsAntennaForeAft &&
@@ -205,7 +206,7 @@ public sealed class PassiveGuidanceService : IDisposable
         if (!selected && simulatorEnabled && virtualOnly && !lost && preview is { Seconds: < 0 })
         {
             var tool = config.Tool;
-            bool valid = Active && track is { IsABLine: true } && Feedback.HasValidImplementError
+            bool valid = Active && autoSteerEngaged && track is { IsABLine: true } && Feedback.HasValidImplementError
                 && !isInYouTurn && !isYouTurnTriggered && tool.DraftMaximumOffsetMeters >= .1
                 && RigGeometry.Mount(tool) == ToolMount.Trailing && tool.TrailingHitchLength > .5
                 && preview.Rig == RigGeometry.Stamp(config.Vehicle, tool)
@@ -234,7 +235,7 @@ public sealed class PassiveGuidanceService : IDisposable
         }
         var fix = simulatorEnabled ? simulatedFix : Feedback.LiveFix;
         _recordFix = Feedback.HasValidImplementError ? Feedback.ObservedFix : fix;
-        _mode = !Active ? "Off" : testing || simulatorEnabled && preview is { Seconds: < 0 }
+        _mode = !Active ? (Feedback.HasValidImplementError ? "Monitoring" : "Off") : testing || simulatorEnabled && preview is { Seconds: < 0 }
             ? "Calibration" : selected ? "Predictive" : "Monitoring";
         var snapshot = new PassiveDiagnostics(feedback, prediction, draftOffset,
             fix == null || fix.FixQuality == 0 ? -1 : Math.Max(0, (_clock() - fix.ReceivedUtc).TotalMilliseconds),

@@ -125,7 +125,9 @@ public static partial class RemoteServerWiring
                                     services.GetService<AgOpenWeb.Services.DraftCompensation.PassiveGuidanceService>()?.Recorder.Command(arg);
                                     return;
                                 case "passive.response":
-                                    if (!vm.IsSimulatorEnabled)
+                                    if (arg == "off")
+                                        AgOpenWeb.Services.DraftCompensation.PassiveHost.WheelOff(commandStore);
+                                    else if (!vm.IsSimulatorEnabled && arg is "wheel" or "measure")
                                         AgOpenWeb.Services.DraftCompensation.PassiveHost.LiveCommand(commandStore, arg);
                                     return;
                                 case "sim.receiver":

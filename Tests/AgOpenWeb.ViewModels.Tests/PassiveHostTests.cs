@@ -88,7 +88,7 @@ public class PassiveHostTests
     }
 
     [Test]
-    public void LiveResultsRespectCancellationAndRequireFreshCurveArming()
+    public void LiveCalibrationNeverStartsSteeringWithoutWheelTap()
     {
         var sim = _config.Simulator;
         _config.Tool.SetToolType("trailing");
@@ -113,7 +113,8 @@ public class PassiveHostTests
         Assert.That(sim.LiveReady(_config), Is.True);
         Assert.That(sim.SavedCalibration, Is.Null);
         Assert.That(sim.Predictive, Is.Null);
-        PassiveHost.LiveCommand(_config, "predict");
+        Assert.That(_config.Tool.ContinuousDraftEnabled, Is.False);
+        PassiveHost.LiveCommand(_config, "wheel");
         Assert.That(sim.Predictive, Is.Not.Null);
         Apply(new(_config.Tool.CapturePassiveArm(), null, null));
         Assert.That(sim.Predictive, Is.Null);
