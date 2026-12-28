@@ -22,6 +22,7 @@ internal sealed class PredictivePath
     private double _stationOffset, _filtered, _velocity, _preview;
     private double _lastError, _lastResidual, _draft, _slowDraft, _elapsed;
     private bool _holding;
+    private double _bias;
     private DateTime _last;
     private int _direction, _pass;
 
@@ -48,6 +49,7 @@ internal sealed class PredictivePath
             // stored correction that no longer fits before the next update.
             _preview = Clamp(_preview, -cap, cap);
             _target = Clamp(_target, -cap, cap);
+            _bias = Clamp(_bias, -cap, cap);
             _draft = Clamp(_draft, -cap, cap);
             _slowDraft = Clamp(_slowDraft, -cap, cap);
             if (dt == 0)
@@ -94,7 +96,7 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
-            _elapsed = _draft = _slowDraft = 0;
+            _bias = _elapsed = _draft = _slowDraft = 0;
             _holding = false;
         }
         _last = fix;
@@ -187,6 +189,26 @@ internal sealed class PredictivePath
         mix *= Clamp((.60-Abs(error))/.30,0,1);
         double bounded = feedback + Clamp(recoveryTarget-feedback,-step,step);
         requested += mix*(bounded-requested);
+        // With a slow tractor the implement can still be closing rapidly when
+        // the tractor is already across the pass. Brake for both lateral speeds.
+        // Blend over one second of additional calibrated response time.
+        double damping = Clamp(response - 1.2, 0, 1);
+        if (damping > 0)
+        {
+            double lateral = speed * across;
+            double brake = .4 * (tractor - feed) + .45 * Min(response, 3) * lateral;
+            double closing = _filtered + Min(lag, 4) * _velocity;
+            double correction = -.3 * strength * closing - brake;
+            // Learn persistent draft only near the pass, without integrating
+            // during fast acquisition or pushing against an offset limit.
+            double raw = _preview + correction - 1.4 * _bias;
+            if (Abs(_filtered) < .25 && Abs(_velocity) < .1 &&
+                (Abs(raw) < cap || raw * _filtered > 0))
+                _bias = Clamp(_bias + dt * .1 * _filtered, -cap, cap);
+            double damped = correction - 1.4 * _bias;
+            double next = feedback + Clamp(damped - feedback, -step, step);
+            requested += damping * (next - requested);
+        }
         double desired = Clamp(_preview + requested, -cap, cap);
         target = _target = Clamp(previous+Clamp(desired-previous,-step,step),-cap,cap);
         preview = _preview;

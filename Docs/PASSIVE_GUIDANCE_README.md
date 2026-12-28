@@ -10,6 +10,29 @@ not steer the implement directly.
 > Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
 > requires a matching live calibration. The T wheel starts and stops correction.
 
+## Slow tractor response experiment
+
+This candidate is for simulation evaluation. It changes the shared controller,
+including live operation. There has been no field validation. Leave physical
+steering outputs isolated. The Windows build at `0bf64fc` predates this change.
+
+When calibrated tractor response exceeds 1.2 seconds, the controller progressively
+blends in a target that accounts for how fast the tractor and implement are moving
+across the pass. At 2.2 seconds and above this replaces the previous feedback
+calculation. Curve preview, maximum offset and the 0.20 m/s rate limit still apply.
+A separate bounded correction learns persistent error near the line. It resets
+with the pass. No new operator control is required.
+
+The two SlowTractorSettlesWithoutRepeatedOvershoot cases use a 2.59 s response,
+7.5 km/h, a 1.8 m hitch, a 6.096 m trailing length and a working point 0.914 m
+behind the axle. These approximate a simulator recording. They assume 5.2 m
+pure pursuit lookahead and synthetic bends. They do not replay a GPS trace.
+The no-drift acquisition peak after entering the one-inch band fell from
+17.49 to 1.46 inches. The bend peak fell from 11.99 to 1.30 inches.
+Changing lookahead to 6.2 m still produced 6.29 inches after acquisition.
+Adding simulated side drift also produced errors over five inches.
+The uncalibrated course results below still apply.
+
 ## Fork integration test status
 
 **Experimental. Four simulated cases still fail.** The target rate stays at

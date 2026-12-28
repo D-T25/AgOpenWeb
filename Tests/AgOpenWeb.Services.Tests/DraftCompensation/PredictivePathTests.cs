@@ -14,6 +14,85 @@ namespace AgOpenWeb.Services.Tests.DraftCompensation;
 
 public class PredictivePathTests
 {
+    // Approximate the recorded 33 ms simulator run with a moving hitch and
+    // a working point behind the axle. The log does not contain the nominal
+    // track or steering lookahead, so use synthetic bends and pure pursuit.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SlowTractorSettlesWithoutRepeatedOvershoot(bool bends)
+    {
+        const double dt = .033, speed = 7.5 / 3.6, inch = .0254;
+        const double hitch = 1.8, tow = 6.096, behind = .914, limit = .762;
+        var c = Rig();
+        c.Vehicle.HitchLength = hitch;
+        c.Tool.TrailingHitchLength = tow;
+        c.Tool.TrailingToolToPivotLength = behind;
+        c.Tool.DraftMaximumOffsetMeters = limit;
+        c.Tool.PassiveAggressiveness = 100;
+        var calibration = new SimulatorConfig.Calibration(2.5902754, SimulatorConfig.ResponseSettings.Capture(c));
+        var session = new SimulatorConfig.PathSession(new object(), false, calibration, 0, 0, 0, 0, false);
+        var controller = new PredictivePath();
+        var path = new List<Vec3>();
+        double east = 0, north = -30, angle = 0;
+        for (int j = 0; j < 1250; j++)
+        {
+            path.Add(new Vec3(east, north, angle));
+            double curvature = !bends ? 0 : j is >= 250 and < 445 ? 1d/40 : j is >= 510 and < 760 ? -1d/51 : 0;
+            angle += .1 * curvature;
+            east += .2 * Math.Sin(angle);
+            north += .2 * Math.Cos(angle);
+            angle += .1 * curvature;
+        }
+        var track = TrackModel.FromCurve("Slow tractor", path.ToList(), false);
+        // Starting pose relative to the pass, with the initial offset already applied.
+        double x = bends ? 0 : -.516, y = 0, heading = bends ? 0 : .40548;
+        double implement = bends ? 0 : .4808, target = bends ? 0 : limit;
+        double axleE = x - hitch * Math.Sin(heading) - tow * Math.Sin(implement);
+        double axleN = y - hitch * Math.Cos(heading) - tow * Math.Cos(implement);
+        double peak = 0, lastOutside = 0;
+        int side = 0, crossings = 0;
+        bool acquired = bends;
+        for (int i = 0; i < (bends ? 2700 : 1250); i++)
+        {
+            double hx = x - hitch * Math.Sin(heading), hy = y - hitch * Math.Cos(heading);
+            implement = Math.Atan2(hx - axleE, hy - axleN);
+            axleE = hx - tow * Math.Sin(implement);
+            axleN = hy - tow * Math.Cos(implement);
+            double workE = axleE - behind * Math.Sin(implement), workN = axleN - behind * Math.Cos(implement);
+            Assert.That(PassiveCurvePass.TryError(path, false, x, y, workE, workN, 9, out double error,
+                out int segment), Is.True);
+            double previous = target;
+            Assert.That(controller.TryStep(session, c, track, 0, 0, path, segment, x, y, heading, speed,
+                error, DateTime.UnixEpoch.AddMilliseconds(i * 33), previous, out target, out _), Is.True);
+            Assert.That(Math.Abs(target - previous), Is.LessThanOrEqualTo(.20 * dt + 1e-9));
+            Assert.That(Math.Abs(target), Is.LessThanOrEqualTo(limit));
+            acquired |= Math.Abs(error) <= inch;
+            if (Math.Abs(error) > inch) lastOutside = i * dt;
+            if (acquired)
+            {
+                peak = Math.Max(peak, Math.Abs(error));
+                if (Math.Abs(error) > inch)
+                {
+                    if (side != 0 && side != Math.Sign(error)) crossings++;
+                    side = Math.Sign(error);
+                }
+            }
+
+            // Pursue the shifted pass 26 samples (5.2 m) ahead.
+            var goal = path[segment + 26];
+            double right = (goal.Easting - x) * Math.Cos(heading) - (goal.Northing - y) * Math.Sin(heading)
+                + target * Math.Cos(goal.Heading - heading);
+            x += speed * dt * Math.Sin(heading);
+            y += speed * dt * Math.Cos(heading);
+            heading += dt * speed * 2 * right / (5.2 * 5.2);
+        }
+        TestContext.WriteLine($"Peak {peak/inch:F2} in, crossings {crossings}, last outside {lastOutside:F1} s");
+        Assert.That(acquired, Is.True);
+        Assert.That(peak, Is.LessThan(3 * inch));
+        Assert.That(crossings, Is.LessThanOrEqualTo(bends ? 3 : 1));
+        Assert.That(lastOutside, Is.LessThan(bends ? 75 : 20));
+    }
+
     private static List<Vec3> Arc(int side) => Enumerable.Range(-200,401).Select(i =>
         new Vec3(side*100*(1-Math.Cos(i/400d)),100*Math.Sin(i/400d),side*i/400d)).ToList();
 
