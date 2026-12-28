@@ -22,7 +22,7 @@ internal sealed class PredictivePath
     private double _stationOffset, _filtered, _velocity, _preview;
     private double _lastError, _lastResidual, _draft, _slowDraft, _elapsed;
     private bool _holding;
-    private double _bias;
+    private double _sideDraft, _axleEast, _axleNorth;
     private DateTime _last;
     private int _direction, _pass;
 
@@ -31,7 +31,7 @@ internal sealed class PredictivePath
     internal bool TryStep(SimulatorConfig.PathSession session, ConfigurationStore config,
         TrackModel track, int pass, double stationOffset, IReadOnlyList<Vec3>? curve, int segment,
         double east, double north, double heading, double speed, double error, DateTime fix,
-        double initialTarget, out double target, out double preview)
+        double initialTarget, out double target, out double preview, Vec3? workingPoint = null)
     {
         target = preview = 0;
         var tool = config.Tool;
@@ -49,7 +49,7 @@ internal sealed class PredictivePath
             // stored correction that no longer fits before the next update.
             _preview = Clamp(_preview, -cap, cap);
             _target = Clamp(_target, -cap, cap);
-            _bias = Clamp(_bias, -cap, cap);
+            _sideDraft = Clamp(_sideDraft, -cap, cap);
             _draft = Clamp(_draft, -cap, cap);
             _slowDraft = Clamp(_slowDraft, -cap, cap);
             if (dt == 0)
@@ -96,7 +96,7 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
-            _bias = _elapsed = _draft = _slowDraft = 0;
+            _sideDraft = _elapsed = _draft = _slowDraft = 0;
             _holding = false;
         }
         _last = fix;
@@ -196,16 +196,31 @@ internal sealed class PredictivePath
         if (damping > 0)
         {
             double lateral = speed * across;
-            double brake = .4 * (tractor - feed) + .45 * Min(response, 3) * lateral;
+            const double positionGain = .4;
+            double brake = positionGain * (tractor - feed) + .45 * Min(response, 3) * lateral;
             double closing = _filtered + Min(lag, 4) * _velocity;
             double correction = -.3 * strength * closing - brake;
-            // Learn persistent draft only near the pass, without integrating
-            // during fast acquisition or pushing against an offset limit.
-            double raw = _preview + correction - 1.4 * _bias;
-            if (Abs(_filtered) < .25 && Abs(_velocity) < .1 &&
-                (Abs(raw) < cap || raw * _filtered > 0))
-                _bias = Clamp(_bias + dt * .1 * _filtered, -cap, cap);
-            double damped = correction - 1.4 * _bias;
+            // Follow the hitch with a second, rigid drawbar. Its working point
+            // cuts inside on bends even with no side load. Only the measured
+            // displacement relative to this model belongs in persistent draft.
+            if (workingPoint is { } work)
+            {
+                double hx = east + hitchFromPivot * Sin(heading);
+                double hy = north + hitchFromPivot * Cos(heading);
+                double length = tow + tool.TrailingToolToPivotLength;
+                double angle = start
+                    ? Atan2(hx - work.Easting, hy - work.Northing) + Atan2(tool.Offset, length)
+                    : Atan2(hx - _axleEast, hy - _axleNorth);
+                double sn = Sin(angle), cs = Cos(angle);
+                _axleEast = hx - tow * sn;
+                _axleNorth = hy - tow * cs;
+                double slip = direction * ((work.Easting - hx) * cs - (work.Northing - hy) * sn - tool.Offset);
+                if (!double.IsFinite(slip + _axleEast + _axleNorth)) return false;
+                _sideDraft += (Clamp(slip, -cap, cap) - _sideDraft) * dt / (.65 + dt);
+            }
+            // Cancel the measured slip once and brake relative to the shifted
+            // tractor position. Curve preview and InsideTrim remain independent.
+            double damped = correction - (1 + positionGain) * _sideDraft;
             double next = feedback + Clamp(damped - feedback, -step, step);
             requested += damping * (next - requested);
         }

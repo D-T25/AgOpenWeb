@@ -20,14 +20,32 @@ When calibrated tractor response exceeds 1.2 seconds, the controller progressive
 blends in a target that accounts for how fast the tractor and implement are moving
 across the pass. At 2.2 seconds and above this replaces the previous feedback
 calculation. Curve preview, maximum offset and the 0.20 m/s rate limit still apply.
-A separate bounded correction learns persistent error near the line. It resets
-with the pass. No new operator control is required.
+
+### Persistent side draft
+
+The damped controller follows the hitch with a virtual trailing axle. At each new
+implement fix it compares the GPS working point with the lateral position expected
+from the rigid drawbar and configured tool offset. It filters this difference with
+a 0.65 s time constant, in pass order, within the maximum correction. The estimate
+starts fresh on a new engagement or pass. The curve preview and inside trim can
+return to zero without clearing a continuing load. No operator settings were added.
+
+The model depends on the measured geometry, synchronized positions and accurate
+heading. Incorrect offsets or stale data can look like side drift. It cannot tell
+a persistent GPS bias from a physical load. Test in simulation with outputs isolated.
+
+The CurveExitRetainsOnlyContinuingSideDraft tests use both signs of a 16 cm
+modeled axle drift starting at 2 s, with a 3.58 s calibrated response. The load
+either persists for the full course or stops at 55 s. The trailing working point
+is 0.914 m behind the axle, so the expected steady correction magnitude is about
+18.4 cm when the load persists. These are idealized tests with matching geometry,
+not field accuracy claims.
 
 The two SlowTractorSettlesWithoutRepeatedOvershoot cases use a 2.59 s response,
 7.5 km/h, a 1.8 m hitch, a 6.096 m trailing length and a working point 0.914 m
 behind the axle. These approximate a simulator recording. They assume 5.2 m
 pure pursuit lookahead and synthetic bends. They do not replay a GPS trace.
-The no-drift acquisition peak after entering the one-inch band fell from
+On the previous damping branch the no-drift acquisition peak after entering the one-inch band fell from
 17.49 to 1.46 inches. The bend peak fell from 11.99 to 1.30 inches.
 Changing lookahead to 6.2 m still produced 6.29 inches after acquisition.
 Adding simulated side drift also produced errors over five inches.

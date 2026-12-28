@@ -20,6 +20,16 @@ public class PredictivePathTests
     [TestCase(false)]
     [TestCase(true)]
     public void SlowTractorSettlesWithoutRepeatedOvershoot(bool bends)
+        => DriveSlowTractor(bends, 0, false, 2.5902754);
+
+    [TestCase(.16, true)]
+    [TestCase(-.16, true)]
+    [TestCase(.16, false)]
+    [TestCase(-.16, false)]
+    public void CurveExitRetainsOnlyContinuingSideDraft(double drift, bool persists)
+        => DriveSlowTractor(true, drift, persists, 3.5816279);
+
+    private static void DriveSlowTractor(bool bends, double drift, bool persists, double response)
     {
         const double dt = .033, speed = 7.5 / 3.6, inch = .0254;
         const double hitch = 1.8, tow = 6.096, behind = .914, limit = .762;
@@ -29,7 +39,7 @@ public class PredictivePathTests
         c.Tool.TrailingToolToPivotLength = behind;
         c.Tool.DraftMaximumOffsetMeters = limit;
         c.Tool.PassiveAggressiveness = 100;
-        var calibration = new SimulatorConfig.Calibration(2.5902754, SimulatorConfig.ResponseSettings.Capture(c));
+        var calibration = new SimulatorConfig.Calibration(response, SimulatorConfig.ResponseSettings.Capture(c));
         var session = new SimulatorConfig.PathSession(new object(), false, calibration, 0, 0, 0, 0, false);
         var controller = new PredictivePath();
         var path = new List<Vec3>();
@@ -55,6 +65,12 @@ public class PredictivePathTests
         for (int i = 0; i < (bends ? 2700 : 1250); i++)
         {
             double hx = x - hitch * Math.Sin(heading), hy = y - hitch * Math.Cos(heading);
+            if (i * dt > 2 && (persists || i * dt < 55))
+            {
+                double slip = drift * dt * speed / tow;
+                axleE += slip * Math.Cos(heading);
+                axleN -= slip * Math.Sin(heading);
+            }
             implement = Math.Atan2(hx - axleE, hy - axleN);
             axleE = hx - tow * Math.Sin(implement);
             axleN = hy - tow * Math.Cos(implement);
@@ -63,7 +79,8 @@ public class PredictivePathTests
                 out int segment), Is.True);
             double previous = target;
             Assert.That(controller.TryStep(session, c, track, 0, 0, path, segment, x, y, heading, speed,
-                error, DateTime.UnixEpoch.AddMilliseconds(i * 33), previous, out target, out _), Is.True);
+                error, DateTime.UnixEpoch.AddMilliseconds(i * 33), previous, out target, out _,
+                new Vec3(workE, workN, implement)), Is.True);
             Assert.That(Math.Abs(target - previous), Is.LessThanOrEqualTo(.20 * dt + 1e-9));
             Assert.That(Math.Abs(target), Is.LessThanOrEqualTo(limit));
             acquired |= Math.Abs(error) <= inch;
@@ -88,6 +105,15 @@ public class PredictivePathTests
         }
         TestContext.WriteLine($"Peak {peak/inch:F2} in, crossings {crossings}, last outside {lastOutside:F1} s");
         Assert.That(acquired, Is.True);
+        if (drift != 0)
+        {
+            // Once straight, the target must keep opposing a continuing
+            // load and release a load that ended on the second bend.
+            double expected = persists ? -drift * (tow + behind) / tow : 0;
+            Assert.That(target, Is.EqualTo(expected).Within(.5 * inch));
+            Assert.That(lastOutside, Is.LessThan(80));
+            return;
+        }
         Assert.That(peak, Is.LessThan(3 * inch));
         Assert.That(crossings, Is.LessThanOrEqualTo(bends ? 3 : 1));
         Assert.That(lastOutside, Is.LessThan(bends ? 75 : 20));

@@ -183,7 +183,7 @@ public sealed class PassiveGuidanceService : IDisposable
                 _path.TryStep(session, config, track, passNumber, nominalOffset, nominalCurve,
                     Feedback.ProjectedSegment, driftedEasting, driftedNorthing, headingRad, pos.Speed,
                     Feedback.ImplementCrossTrackErrorMeters, Feedback.ProcessedUtc, feedback,
-                    out draftOffset, out prediction))
+                    out draftOffset, out prediction, Feedback.WorkingPoint))
             {
                 feedback = draftOffset - prediction;
             }

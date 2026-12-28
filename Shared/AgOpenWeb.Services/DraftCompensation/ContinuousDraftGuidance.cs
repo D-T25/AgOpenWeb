@@ -22,6 +22,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private LocalPlane? _planeContext;
     private double _lineOffsetContext, _foreAftContext, _rightContext, _limitContext, _heightContext;
 
+    internal Vec3 WorkingPoint { get; private set; }
     /// <summary>Latest implement distance from the selected pass, in metres (+ right).</summary>
     internal int ProjectedSegment { get; private set; } = -1;
     public double ImplementCrossTrackErrorMeters { get; private set; }
@@ -209,6 +210,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
             }
 
             _lastFixProcessedUtc = fix.ReceivedUtc;
+            WorkingPoint = new Vec3(workEast, workNorth, 0);
             ImplementCrossTrackErrorMeters = targetError;
             HasValidImplementError = true;
             ImplementDualAttitudeUnavailable = false;
@@ -249,6 +251,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
     private void ResetCore()
     {
         ProjectedSegment = -1;
+        WorkingPoint = default;
         ImplementCrossTrackErrorMeters = 0;
         HasValidImplementError = false;
         ImplementDualAttitudeUnavailable = false;
