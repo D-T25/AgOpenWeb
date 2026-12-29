@@ -1,6 +1,6 @@
 # Passive Implement Guidance
 
-**Active branch** · [D-T25/AgOpenWeb · feature/passive-guidance](https://github.com/D-T25/AgOpenWeb/tree/feature/passive-guidance)
+**Active branch** · [D-T25/AgOpenWeb · experiment/passive-bend-correction](https://github.com/D-T25/AgOpenWeb/tree/experiment/passive-bend-correction)
 
 Passive guidance keeps the selected pass fixed. It moves the tractor's steering target
 sideways as needed to bring a trailing implement back onto the pass. The controller does
@@ -9,6 +9,32 @@ not steer the implement directly.
 > **Experimental.** Field validation is pending. One T-wheel tap can change real steering.
 > Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
 > requires a matching live calibration. The T wheel starts and stops correction.
+
+## Forecast and adaptive correction
+
+This experimental branch changes **both simulator and live steering**. Keep physical
+steering isolated for simulator evaluation. The higher target rates have no field
+validation. Unexpected pass changes and AutoSteer dropouts remain unresolved.
+
+With curve compensation on a curved pass, a working point, zero tool side offset,
+calibrated response of at least 2.2 seconds and error under 0.5 m, the controller
+calculates target speed. The base rate is 0.762 m divided by the longer of the
+calibration delay and drawbar transit time. A projected shortfall increases the
+rate by up to 65%, with a 0.35 m/s ceiling. Closing on the line removes the boost.
+Other cases retain 0.20 m/s. Maximum tractor correction limits target displacement
+independently. It cannot guarantee the tractor stays within that distance.
+
+The forecast projects the hitch and working point along the nominal pass using
+steering lookahead and estimated slip. It uses at least half a drawbar beyond
+the pursuit distance and at least two seconds beyond the response time.
+The existing feedback takes over if a forecast cannot be formed, including near
+open path ends. The amber offset warning appears after one second at the
+operator limit with over 1 cm additional demand. It clears after half a second
+without that condition, or immediately on reversal or reset.
+
+[Offline trials](../Tools/passive-guidance/README.md) use synthetic paths,
+ideal positions and fixed pursuit distance. Their results are separate from
+the application tests below.
 
 ## Slow tractor response experiment
 
@@ -19,7 +45,7 @@ steering outputs isolated. The Windows build at `0bf64fc` predates this change.
 When calibrated tractor response exceeds 1.2 seconds, the controller progressively
 blends in a target that accounts for how fast the tractor and implement are moving
 across the pass. At 2.2 seconds and above this replaces the previous feedback
-calculation. Curve preview, maximum offset and the 0.20 m/s rate limit still apply.
+calculation. The forecast above takes precedence when available.
 
 ### Persistent side draft
 
@@ -63,8 +89,7 @@ target. If closing motion should leave at most 12 mm of error at the prediction
 horizon, it stops adding correction. Extra trim grows by at most 25 mm/s and
 cannot exceed 75 mm or 22% of the geometric correction, whichever is less.
 It clears at a bend reversal, on a straight or on a new pass. A separate
-estimate continues to handle side draft. The overall target still has its
-0.20 m/s limit.
+estimate continues to handle side draft. This earlier comparison used a 0.20 m/s limit.
 
 In 60 paired synthetic comparisons, mean bend RMS changed from 2.12 to
 2.08 inches. With induced inside steering bias it improved from 2.25 to
@@ -72,9 +97,9 @@ In 60 paired synthetic comparisons, mean bend RMS changed from 2.12 to
 These exploratory results use the same scenarios as development. A new
 simulator recording is needed to verify the effect on the actual course.
 
-## Fork integration test status
+## Previous fork integration test status
 
-**Experimental. Four simulated cases still fail.** The target rate stays at
+**Four simulated cases failed in the earlier controller.** That test used
 0.20 m/s. Each disturbance runs independently with the original acceptance
 limits. Compared with fork develop at `3109bae`, left drift RMS fell from
 1.061 to 0.350 inches and S-bend RMS from 1.232 to 0.325 inches. Both drift

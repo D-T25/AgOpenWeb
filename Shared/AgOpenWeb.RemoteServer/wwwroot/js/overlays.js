@@ -150,7 +150,16 @@ function updateLightbarText() {
     && tick && tick.guidanceActive);
   toolBarEl.hidden = !(toolOn && tick.implementGpsErrorValid);
   if (toolLbText) {
-    if (toolOn && tick && tick.implementGpsErrorValid) {
+    const limited = !!(tick?.passiveData?.offsetLimited && tick.implementGpsErrorValid && config?.tool);
+    toolLbText.style.color = limited ? '#ffbf47' : '';
+    if (limited) {
+      if (toolOn) updateToolCells(tick.implementCrossTrackError, config.autosteer.cmPerPixel);
+      toolLbText.textContent = tr('Offset limit {limit} · Drill {error}', {
+        limit: fmtUnit(config.tool.draftMaximumOffsetMeters, 'draft', 1),
+        error: drillErrorText(tick.implementCrossTrackError)
+      });
+      toolLbText.hidden = false;
+    } else if (toolOn && tick && tick.implementGpsErrorValid) {
       const x = tick.implementCrossTrackError || 0;
       updateToolCells(x, config.autosteer.cmPerPixel);
       toolLbText.textContent = 'Drill ' + drillErrorText(x);

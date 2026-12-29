@@ -15,8 +15,12 @@ internal sealed class PredictivePath
     // Geometry has a separate envelope. Feedback and geometry share the
     // operator's combined offset limit and target slew budget.
     internal const double PathLimit = 1.0;
-    internal const double TargetRate = .20;
-    private double _target;
+    private const double FallbackRate = .20;
+    internal double CurrentRate => _rate;
+    private readonly ImplementForecast _forecast = new();
+    private readonly OffsetWarning _warning = new();
+    internal bool OffsetLimited => _session != null && _warning.Active;
+    private double _target, _rate;
     private SimulatorConfig.PathSession? _session;
     private TrackModel? _track;
     private double _stationOffset, _filtered, _velocity, _preview;
@@ -73,16 +77,21 @@ internal sealed class PredictivePath
         if (!start && direction != _direction) return false;
         double tractor = ((east-a.Easting)*dy-(north-a.Northing)*dx)/len
             - (track.IsABLine ? stationOffset : 0) + direction*tool.Offset;
-        double feed = 0;
+        double feed = 0, along = 0, lengthAhead = 0;
+        bool forecast = !track.IsABLine && tool.CurveCompensation && response >= 2.2 &&
+            workingPoint.HasValue && tool.Offset == 0 && Abs(error) < .5;
+        double look = forecast ? Pipeline.GoalLookAheadDistance.For(config, speed * 3.6, tractor - (start ? initialTarget : _target)) : speed * response;
+        if (!double.IsFinite(look)) return false;
         if (!track.IsABLine && tool.CurveCompensation)
         {
-            double along = Clamp(((east-a.Easting)*dx+(north-a.Northing)*dy)/len,0,len);
+            along = Clamp(((east-a.Easting)*dx+(north-a.Northing)*dy)/len,0,len);
             double hitch = RigGeometry.AttachX(config.Vehicle,tool), behind = tool.TrailingToolToPivotLength;
             // Equivalent tangent length matches the steady-radius hitch geometry.
             // Nonzero hitch and working-point offsets are approximate in transitions.
             double squared = tow*tow-hitch*hitch-behind*behind;
             if (squared <= 0) return false;
-            feed = Tangent(path,track.IsClosed,segment,along,direction,speed*response,Sqrt(squared));
+            lengthAhead = Sqrt(squared);
+            feed = Tangent(path,track.IsClosed,segment,along,direction,look,lengthAhead);
         }
         if (!double.IsFinite(tractor+feed)) return false;
         if (start)
@@ -97,6 +106,9 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
+            _forecast.Reset();
+            _warning.Reset();
+            _rate = FallbackRate;
             _bend = default;
             _sideDraft = _elapsed = _draft = _slowDraft = 0;
             _holding = false;
@@ -118,7 +130,15 @@ internal sealed class PredictivePath
         // accumulated demand while the combined target is at its limit.
         double feedback = previous - _preview;
         double trim = CurvePreview.InsideTrim(feed,_filtered,_velocity);
-        double step = TargetRate*Min(dt,.1);
+        double rate = forecast ? ImplementForecast.Rate(response, tow / speed, _filtered, _velocity) : FallbackRate;
+        _rate = start || !forecast ? rate : _rate + (rate - _rate) * dt / (.25 + dt);
+        double step = _rate * Min(dt,.1);
+        double plan = 0, demandOffset = 0;
+        if (!forecast) _forecast.Reset();
+        bool planned = forecast && _forecast.TryPlan(path, track.IsClosed, segment, direction, along,
+            lengthAhead, look, RigGeometry.AttachX(config.Vehicle, tool), tow, tool.TrailingToolToPivotLength,
+            speed, response, dt, east, north, heading, workingPoint.GetValueOrDefault(), previous,
+            feed, cap, _rate, out plan, out demandOffset);
         double allowance = Min(PathLimit,cap);
         _preview = Clamp(_preview,-allowance,allowance);
         _preview += Clamp(Clamp(feed+trim,-allowance,allowance)-_preview,-step,step);
@@ -176,7 +196,7 @@ internal sealed class PredictivePath
         gain *= 1 + adaptive * (scale - 1);
         demand += weight*(fine-demand);
         // Opposing feedback can cancel the path before moving to the other side.
-        double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-TargetRate,TargetRate);
+        double requested = feedback - Min(dt,.1)*Clamp(gain*demand,-_rate,_rate);
         // During a disturbance steer toward an absolute tractor position.
         // The steady target cancels draft. Subtract the tractor's remaining
         // displacement and one second of lateral travel to brake the return.
@@ -225,11 +245,13 @@ internal sealed class PredictivePath
             double damped = correction - (1 + positionGain) * _sideDraft;
             damped += _bend.Update(feed, _filtered, _velocity, previous - tractor,
                 response, horizon, dt, Sign(feed) * previous < cap - step);
+            if (planned) damped = plan;
             double next = feedback + Clamp(damped - feedback, -step, step);
             requested += damping * (next - requested);
         }
         double desired = Clamp(_preview + requested, -cap, cap);
         target = _target = Clamp(previous+Clamp(desired-previous,-step,step),-cap,cap);
+        _warning.Update(target, planned ? demandOffset : _preview + requested, cap, dt);
         preview = _preview;
         return true;
     }

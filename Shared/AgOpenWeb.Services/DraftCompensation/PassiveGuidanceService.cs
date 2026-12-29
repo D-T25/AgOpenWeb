@@ -239,11 +239,12 @@ public sealed class PassiveGuidanceService : IDisposable
             ? "Calibration" : selected ? "Predictive" : "Monitoring";
         var snapshot = new PassiveDiagnostics(feedback, prediction, draftOffset,
             fix == null || fix.FixQuality == 0 ? -1 : Math.Max(0, (_clock() - fix.ReceivedUtc).TotalMilliseconds),
-            fix?.RollDegrees, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            fix?.RollDegrees, Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            OffsetLimited: selected && Active && draftOffset != 0 && _path.OffsetLimited);
         lock (_snapshotGate) _last = snapshot;
         return draftOffset;
     }
 }
 
 public readonly record struct PassiveDiagnostics(double Feedback, double Prediction, double Target,
-    double AgeMs, double? Roll, double ElapsedMs, string? RecordingStatus = null, bool Recording = false);
+    double AgeMs, double? Roll, double ElapsedMs, string? RecordingStatus = null, bool Recording = false, bool OffsetLimited = false);

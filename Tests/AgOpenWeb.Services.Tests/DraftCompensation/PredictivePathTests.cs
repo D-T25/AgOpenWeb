@@ -14,6 +14,29 @@ namespace AgOpenWeb.Services.Tests.DraftCompensation;
 
 public class PredictivePathTests
 {
+    [Test]
+    public void RateTracksTransitResponseAndConvergence()
+    {
+        Assert.That(ImplementForecast.Rate(2.59, 8 / 1.5, 0, 0), Is.EqualTo(.142875).Within(1e-6));
+        Assert.That(ImplementForecast.Rate(3.58, 3, .05, -.03), Is.EqualTo(.762 / 3.58).Within(1e-6));
+        Assert.That(ImplementForecast.Rate(3.58, 3, -.05, -.03), Is.EqualTo(.35));
+        Assert.That(ImplementForecast.Rate(2.59, 6.096 / 2.01168, 0, 0), Is.EqualTo(.25146).Within(1e-6));
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void WarningNeedsPersistentDemandAndClears(int side)
+    {
+        var warning = new OffsetWarning();
+        bool Tick(double demand) => warning.Update(side * .762, side * demand, .762, .125);
+        for (int i = 0; i < 7; i++) Assert.That(Tick(.9), Is.False);
+        Assert.That(Tick(.765), Is.False);
+        for (int i = 0; i < 7; i++) Assert.That(Tick(.9), Is.False);
+        Assert.That(Tick(.9), Is.True);
+        for (int i = 0; i < 3; i++) Assert.That(Tick(.7), Is.True);
+        Assert.That(Tick(.7), Is.False);
+    }
+
     [TestCase(1)]
     [TestCase(-1)]
     public void BendCorrectionRequiresPersistentShortfallAndResetsAtExit(int side)
@@ -110,7 +133,8 @@ public class PredictivePathTests
             Assert.That(controller.TryStep(session, c, track, 0, 0, path, segment, x, y, heading, speed,
                 error, DateTime.UnixEpoch.AddMilliseconds(i * 33), previous, out target, out _,
                 new Vec3(workE, workN, implement)), Is.True);
-            Assert.That(Math.Abs(target - previous), Is.LessThanOrEqualTo(.20 * dt + 1e-9));
+            Assert.That(controller.CurrentRate, Is.InRange(.0, .35));
+            Assert.That(Math.Abs(target - previous), Is.LessThanOrEqualTo(controller.CurrentRate * dt + 1e-9));
             Assert.That(Math.Abs(target), Is.LessThanOrEqualTo(limit));
             acquired |= Math.Abs(error) <= inch;
             if (Math.Abs(error) > inch) lastOutside = i * dt;

@@ -191,6 +191,7 @@ window.RemoteTransport = {
             passiveData.recording = !!u8();
             passiveData.recordStatus = str();
           }
+          if (passiveData) passiveData.offsetLimited = o < dv.byteLength && !!u8();
           handlers.onTick && handlers.onTick({
             sceneVersion, pose, fix, sections, crossTrackError, guidanceActive, lineLabel,
             activeTrackName: atn.length ? atn : null, tool, op, roll, tools,

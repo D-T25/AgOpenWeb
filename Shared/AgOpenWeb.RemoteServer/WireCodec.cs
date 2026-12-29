@@ -744,6 +744,8 @@ public static class WireCodec
             w.Write(t.Passive.Recording);
             WriteStr(w, t.Passive.RecordingStatus);
         }
+        // Optional final byte, after the optional recording block.
+        if (t.Passive.OffsetLimited) w.Write(true);
         return ms.ToArray();
     }
 
