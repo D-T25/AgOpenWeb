@@ -51,6 +51,27 @@ Changing lookahead to 6.2 m still produced 6.29 inches after acquisition.
 Adding simulated side drift also produced errors over five inches.
 The uncalibrated course results below still apply.
 
+### Bounded curve correction experiment
+
+For simulator evaluation with physical outputs isolated. This change affects
+the shared steering controller. It does not address unexpected pass changes
+or AutoSteer dropouts. Do not use it to diagnose those events on machinery.
+
+The damped controller waits one calibrated response time with the implement
+more than 25 mm inside and the tractor more than 50 mm inside its previous
+target. If closing motion should leave at most 12 mm of error at the prediction
+horizon, it stops adding correction. Extra trim grows by at most 25 mm/s and
+cannot exceed 75 mm or 22% of the geometric correction, whichever is less.
+It clears at a bend reversal, on a straight or on a new pass. A separate
+estimate continues to handle side draft. The overall target still has its
+0.20 m/s limit.
+
+In 60 paired synthetic comparisons, mean bend RMS changed from 2.12 to
+2.08 inches. With induced inside steering bias it improved from 2.25 to
+2.09 inches. With zero imposed bias it rose from 1.67 to 1.68 inches.
+These exploratory results use the same scenarios as development. A new
+simulator recording is needed to verify the effect on the actual course.
+
 ## Fork integration test status
 
 **Experimental. Four simulated cases still fail.** The target rate stays at

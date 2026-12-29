@@ -14,6 +14,35 @@ namespace AgOpenWeb.Services.Tests.DraftCompensation;
 
 public class PredictivePathTests
 {
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void BendCorrectionRequiresPersistentShortfallAndResetsAtExit(int side)
+    {
+        var bend = new BendCorrection();
+        double Tick(double rate = 0, double deficit = .12, bool room = true) =>
+            side * bend.Update(side * .4, -side * .08, side * rate, side * deficit, 3.58, 5.2, .1, room);
+
+        // An implement error alone, brief entry lag or adequate closing
+        // speed must not add to the correction already in progress.
+        for (int i = 0; i < 60; i++) Assert.That(Tick(deficit: 0), Is.Zero);
+        for (int i = 0; i < 35; i++) Assert.That(Tick(), Is.Zero);
+        for (int i = 0; i < 50; i++) Assert.That(Tick(rate: .02), Is.Zero);
+        for (int i = 0; i < 50; i++) Assert.That(Tick(room: false), Is.Zero);
+
+        double first = Tick();
+        Assert.That(first, Is.Positive.And.LessThanOrEqualTo(.0025001));
+        Assert.That(Tick(rate: .02), Is.LessThanOrEqualTo(first));
+        for (int i = 0; i < 100; i++) Tick();
+        Assert.That(Tick(), Is.EqualTo(.075).Within(1e-8));
+        Assert.That(Math.Abs(bend.Update(side * .1, -side * .08, 0, side * .12, 3.58, 5.2, .1, true)),
+            Is.LessThanOrEqualTo(.022001));
+        Assert.That(bend.Update(-side * .4, side * .08, 0, -side * .12, 3.58, 5.2, .1, true), Is.Zero);
+        for (int i = 0; i < 60; i++) Tick();
+        Assert.That(Tick(), Is.Positive);
+        Assert.That(bend.Update(0, -side * .08, 0, side * .12, 3.58, 5.2, .1, true), Is.Zero);
+        Assert.That(Tick(), Is.Zero);
+    }
+
     // Approximate the recorded 33 ms simulator run with a moving hitch and
     // a working point behind the axle. The log does not contain the nominal
     // track or steering lookahead, so use synthetic bends and pure pursuit.

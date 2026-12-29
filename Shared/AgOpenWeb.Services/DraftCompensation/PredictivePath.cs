@@ -22,6 +22,7 @@ internal sealed class PredictivePath
     private double _stationOffset, _filtered, _velocity, _preview;
     private double _lastError, _lastResidual, _draft, _slowDraft, _elapsed;
     private bool _holding;
+    private BendCorrection _bend;
     private double _sideDraft, _axleEast, _axleNorth;
     private DateTime _last;
     private int _direction, _pass;
@@ -96,6 +97,7 @@ internal sealed class PredictivePath
             _direction = direction;
             _velocity = _preview = 0;
             _filtered = error;
+            _bend = default;
             _sideDraft = _elapsed = _draft = _slowDraft = 0;
             _holding = false;
         }
@@ -221,6 +223,8 @@ internal sealed class PredictivePath
             // Cancel the measured slip once and brake relative to the shifted
             // tractor position. Curve preview and InsideTrim remain independent.
             double damped = correction - (1 + positionGain) * _sideDraft;
+            damped += _bend.Update(feed, _filtered, _velocity, previous - tractor,
+                response, horizon, dt, Sign(feed) * previous < cap - step);
             double next = feedback + Clamp(damped - feedback, -step, step);
             requested += damping * (next - requested);
         }
@@ -289,5 +293,41 @@ internal sealed class PredictivePath
             u -= residual;
         }
         return 0;
+    }
+}
+
+// An inside error during turn entry can be normal trailer lag. Learn only
+// when the tractor also remains inside its commanded path for a response time.
+// All signs are in stored pass order, including when driving B to A.
+internal struct BendCorrection
+{
+    private double _trim, _insideTime, _shortfall;
+    private int _direction;
+
+    internal double Update(double feed, double error, double rate, double targetMinusTractor,
+        double response, double horizon, double dt, bool hasRoom)
+    {
+        int direction = Sign(feed);
+        double limit = Min(.075, .22 * Abs(feed));
+        if (direction != _direction || limit < .01)
+        {
+            this = default;
+            if (limit < .01) return 0;
+            _direction = direction;
+        }
+
+        // Positive values below mean the tractor and implement are inside.
+        double inside = -direction * error;
+        double deficit = Clamp(direction * targetMinusTractor, -.15, .15);
+        _shortfall = Max(0, _shortfall + (deficit - _shortfall) * dt / (response + dt));
+        _insideTime = inside > .025 && deficit > .05 ? Min(response, _insideTime + dt) : 0;
+        double wanted = Min(limit, Max(0, _shortfall - .04));
+        double remaining = inside - Max(0, direction * rate) * horizon;
+        if (_insideTime >= response && remaining > .012 && hasRoom && _trim < wanted)
+            _trim += Min(wanted - _trim, dt * Min(.025, 2 * remaining / horizon));
+        else if (inside < 0 || _trim > wanted)
+            _trim *= response / (response + dt);
+        _trim = Min(_trim, limit);
+        return direction * _trim;
     }
 }
