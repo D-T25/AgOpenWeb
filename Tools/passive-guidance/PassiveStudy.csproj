@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Reuse the test assembly's access to internal service types. -->
+    <AssemblyName>AgOpenWeb.Services.Tests</AssemblyName>
+    <NoWarn>$(NoWarn);0436;8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Shared/AgOpenWeb.Services/AgOpenWeb.Services.csproj" />
+  </ItemGroup>
+</Project>
