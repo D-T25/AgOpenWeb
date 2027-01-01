@@ -531,6 +531,14 @@
         <div id="drill-status" role="status">Not calibrated</div>
         <div class="cfg-note" id="drill-help"></div>
         <div class="cfg-note" id="response-mode"></div>
+        <details id="fit-panel">
+          <summary>Working calibration · this session</summary>
+          <div class="cfg-note">Optional. Keep T off and the implement down. Use AutoSteer on settled straights and steady bends in both directions. Learning does not steer. Engaging T freezes the results.</div>
+          <button id="fit-learn" class="cfg-act">Learn</button>
+          <button id="fit-hold" class="cfg-act">Hold</button>
+          <button id="fit-clear" class="cfg-act">Clear</button>
+          <div id="fit-values" class="cfg-note" role="status"></div>
+        </details>
         <button id="guidance-record" class="cfg-act" disabled>Record Guidance Test</button>
         <div id="guidance-record-status" class="cfg-note" role="status" style="overflow-wrap:anywhere"></div>
         <div class="cfg-note">Includes precise GPS locations. Saves on the host in AgOpenWeb/GuidanceTests. Stops after one hour.</div>
@@ -1790,6 +1798,7 @@
       <label>Variation ±<input type="range" min="0" max="100" value="0"><output></output></label>
       <label>Cycle length<input type="range" min="10" max="500" step="5" value="80"><output></output></label>
       <label>Response<input type="range" min="0" max="20" step=".5" value="0"><output></output></label>
+      <button id="drill-slope">Slope test ±6°</button>
       <details id="drill-receiver"><summary>Simulated GPS</summary>
         <div class="drill-presets"><button data-rx="0">Normal</button><button data-rx="1">±2 cm</button><button data-rx="2">300 ms</button><button data-rx="3">Lost</button></div>
         <small>After signal loss, select Normal and tap T to re-engage.</small>

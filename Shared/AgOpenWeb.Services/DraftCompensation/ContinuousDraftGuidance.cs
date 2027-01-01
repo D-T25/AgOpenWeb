@@ -157,7 +157,7 @@ public sealed class ContinuousDraftGuidance : IDisposable
                 _contextReady = true;
             }
 
-            ProjectedSegment = -1;
+            // Repeated tractor ticks reuse the last valid segment until a fresh implement fix.
             if (fix!.ReceivedUtc <= _lastFixProcessedUtc) return 0;
 
             double workEast, workNorth;

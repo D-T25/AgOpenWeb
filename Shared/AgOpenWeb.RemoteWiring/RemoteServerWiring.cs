@@ -125,6 +125,12 @@ public static partial class RemoteServerWiring
                                     services.GetService<AgOpenWeb.Services.DraftCompensation.PassiveGuidanceService>()?.Recorder.Command(arg);
                                     return;
                                 case "passive.response":
+                                    if (arg is "learnFit" or "holdFit" or "clearFit")
+                                    {
+                                        if (!vm.IsSimulatorEnabled || !vm.IsSimulatorDrivingSteering)
+                                            AgOpenWeb.Services.DraftCompensation.PassiveHost.FitCommand(commandStore, arg);
+                                        return;
+                                    }
                                     if (arg == "off")
                                         AgOpenWeb.Services.DraftCompensation.PassiveHost.WheelOff(commandStore);
                                     else if (!vm.IsSimulatorEnabled && arg is "wheel" or "measure")

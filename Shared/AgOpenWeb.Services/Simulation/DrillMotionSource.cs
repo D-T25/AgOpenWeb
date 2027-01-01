@@ -73,6 +73,7 @@ internal sealed class DrillMotion(SimulatorConfig sim) : IToolMotion
         else _distance += travel;
         _lastSample = now;
         _previousHitch = hitch;
+        sim.DrillRollDegrees = scenario.SlopeTest ? (float)(6 * Math.Sin(Math.Tau * _distance / scenario.PeriodMeters)) : 0;
         var target = (scenario.BiasCm + scenario.WaveCm * Math.Sin(Math.Tau * _distance / scenario.PeriodMeters)) / 100;
         _slip += (target - _slip) * (scenario.ResponseSeconds == 0 ? 1 : 1 - Math.Exp(-dt / scenario.ResponseSeconds));
         return new Vec2(_slip * Math.Cos(heading), -_slip * Math.Sin(heading));

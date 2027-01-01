@@ -189,12 +189,34 @@ const passiveGains = [...document.querySelectorAll('.drill-gain')].map(el => ({
 }));
 const diagnosticPanel = document.getElementById('passive-diagnostics');
 const diagnosticValues = diagnosticPanel.querySelectorAll('output');
+const fitActions = [['fit-learn','learnFit'], ['fit-hold','holdFit'], ['fit-clear','clearFit']];
+for (const [id, action] of fitActions) {
+  document.getElementById(id).onclick = () => {
+    if (iHoldControl) transport.send('passive.response|' + action);
+  };
+}
 let lastPassiveTick;
 function passiveAvailable() {
   return !!config?.tool && !document.body.classList.contains('fs-no-passive');
 }
 function renderPassiveControls() {
   if (!passiveAvailable()) return;
+  const fit = tick?.passiveData;
+  for (const [id] of fitActions) {
+    document.getElementById(id).disabled = !iHoldControl || !config.tool.passiveMaster ||
+      config.tool.continuousDraftEnabled || config.tool.previewSeconds < 0 ||
+      (id === 'fit-learn' && !!fit?.learning) || (id === 'fit-hold' && !fit?.learning);
+  }
+  const fitEl = document.getElementById('fit-values');
+  const fitMessage = [
+    fit?.learning ? tr('Learning') : fit?.baseline ? tr('Baseline guidance') : tr('Combined guidance'),
+    tr('Working pivot') + ' ' + (fit?.pivot > 0 ? fit.pivot.toFixed(2) + ' m' : tr('Profile')),
+    tr('Level bias') + ' ' + (Number.isFinite(fit?.level) ? fmtUnit(fit.level,'draft',1) : '—'),
+    tr('Slope') + ' ' + (Number.isFinite(fit?.slope) ? fmtUnit(fit.slope,'draft',2) + '/°' : '—'),
+    tr('Roll') + ' ' + (Number.isFinite(fit?.fitRoll) ? fit.fitRoll.toFixed(1) + '°' : '—'),
+    tr('Target rate') + ' ' + (fit?.rate > 0 ? fit.rate.toFixed(3) + ' m/s' : '—')
+  ].join(' · ');
+  if (fitEl.textContent !== fitMessage) fitEl.textContent = fitMessage;
   const recording = tick?.passiveData?.recording;
   const recordMessage = tick?.passiveData?.recordStatus || '';
   recordBtn.disabled = !iHoldControl || !tick?.passiveData || (!recording && /^(Starting |Recording ·)/.test(recordMessage));
@@ -237,13 +259,13 @@ function renderPassiveControls() {
   const status = document.getElementById('drill-status');
   const label = running ? 'Cancel' : 'Calibrate Implement';
   if (calibrationBtn.textContent !== label) calibrationBtn.textContent = label;
-  const message = t.previewStatus;
+  const message = fit?.baseline ? tr('Baseline live · Working calibration incomplete') : t.previewStatus;
   if (status.textContent !== message) {
     status.textContent = message;
     status.dataset.state = t.previewSeconds > 0 ? 'ready' : 'warn';
   }
   const help = document.getElementById('drill-help');
-  const selected = !!message?.startsWith('Predictive ');
+  const selected = !!fit?.baseline || !!message?.startsWith('Combined ');
   if (selected) calibrationBtn.disabled = true;
   document.getElementById('response-mode').textContent = !t.passiveMaster
     ? 'Monitoring only. Enable passive guidance to show the T wheel.'

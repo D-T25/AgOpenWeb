@@ -88,6 +88,12 @@ document.getElementById('drill-apply').onclick = () => {
   transport.send('sim.drill|' + drillInputs.map(i=>i.value).join(','));
   drillSamples = [];
 };
+document.getElementById('drill-slope').onclick = () => {
+  if (!iHoldControl || !statusBar?.simEnabled) return;
+  stageDrill([-5,6,100,2]);
+  transport.send('sim.drill|slope');
+  drillSamples = [];
+};
 const rxTests = [...drillLab.querySelectorAll('[data-rx]')];
 for (const b of rxTests) b.onclick = () => {
   if (iHoldControl) transport.send('sim.receiver|' + b.dataset.rx);

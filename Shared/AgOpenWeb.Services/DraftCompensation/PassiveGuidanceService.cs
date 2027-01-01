@@ -30,7 +30,8 @@ public sealed class PassiveGuidanceService : IDisposable
     private readonly Func<double> _seconds;
     private SimulatorConfig.PreviewSetting? _stopped;
     private readonly LiveResponse _response = new();
-    private readonly PredictivePath _path = new();
+    private readonly CombinedPath _path = new();
+    private readonly PredictivePath _baseline = new();
     private object? _failedPathArm;
     private bool _pathRunning;
     private readonly object _snapshotGate = new();
@@ -95,7 +96,7 @@ public sealed class PassiveGuidanceService : IDisposable
         double driftedNorthing, double headingRad, Vec3 toolPos, double toolHeading,
         bool supportedPass, bool tractorFixed, bool simulatorEnabled, bool virtualOnly,
         bool hasToolPosition, bool isToolReady, bool autoSteerEngaged, bool reverse,
-        bool isInYouTurn, bool isYouTurnTriggered, Vec3 hitch)
+        bool isInYouTurn, bool isYouTurnTriggered, Vec3 hitch, double tractorRoll = 0)
     {
         var config = _config;
         var started = Stopwatch.GetTimestamp();
@@ -170,6 +171,15 @@ public sealed class PassiveGuidanceService : IDisposable
             if (!ReferenceEquals(sim.LiveTest, liveTest) || !ReferenceEquals(arm, config.Tool.CapturePassiveArm()))
                 draftOffset = 0;
         }
+        _path.Context(config, !simulatorEnabled);
+        double roll = simulatorEnabled ? (sim.Drill is { SlopeTest: true } ? sim.DrillRollDegrees : 0) : tractorRoll;
+        double look = guidance.GoalLookAhead(pos.Speed * 3.6);
+        // Uncalibrated curved passes did worse in the independent trials. Never
+        // apply the untrained comparison law to a physical implement.
+        bool fallback = selected && session is { Live: true } &&
+            !_path.Ready(track?.IsABLine == true);
+        if (!fallback) _baseline.Reset();
+        else _path.Reset();
         if (selected && session != null)
         {
             var tool = config.Tool;
@@ -180,16 +190,21 @@ public sealed class PassiveGuidanceService : IDisposable
                 Feedback.HasValidImplementError && session.Rig == RigGeometry.Stamp(config.Vehicle, tool) &&
                 session.AntennaRight == tool.ImplementGpsAntennaRight && session.AntennaForward == tool.ImplementGpsAntennaForeAft &&
                 session.Height == tool.ImplementGpsAntennaHeight && session.Tilt == tool.AllowPandaTilt &&
-                _path.TryStep(session, config, track, passNumber, nominalOffset, nominalCurve,
+                (fallback
+                    ? _baseline.TryStep(session,config,track,passNumber,nominalOffset,nominalCurve,
+                        Feedback.ProjectedSegment,driftedEasting,driftedNorthing,headingRad,pos.Speed,
+                        Feedback.ImplementCrossTrackErrorMeters,Feedback.ProcessedUtc,feedback,
+                        out draftOffset,out prediction,Feedback.WorkingPoint)
+                    : _path.Step(session, false, config, track, passNumber, nominalOffset, nominalCurve,
                     Feedback.ProjectedSegment, driftedEasting, driftedNorthing, headingRad, pos.Speed,
-                    Feedback.ImplementCrossTrackErrorMeters, Feedback.ProcessedUtc, feedback,
-                    out draftOffset, out prediction, Feedback.WorkingPoint))
+                    Feedback.ImplementCrossTrackErrorMeters, Feedback.ProcessedUtc, roll, look, out draftOffset, out prediction)))
             {
                 feedback = draftOffset - prediction;
             }
             else
             {
                 _path.Reset();
+                _baseline.Reset();
                 draftOffset = prediction = feedback = 0;
                 if (session.Live)
                 {
@@ -201,7 +216,17 @@ public sealed class PassiveGuidanceService : IDisposable
             if (!ReferenceEquals(session, sim.Predictive) || !ReferenceEquals(arm, tool.CapturePassiveArm()))
                 draftOffset = prediction = feedback = 0;
         }
-        else _path.Reset();
+        else if (!(sim.LearningFit && sim.WorkingFitSession is { } learning && config.Tool.PassiveMaster &&
+            !Active && !testing && !reverse && !isInYouTurn && !isYouTurnTriggered && autoSteerEngaged &&
+            supportedPass && track != null && Feedback.HasValidImplementError &&
+            RigGeometry.Mount(config.Tool) == ToolMount.Trailing &&
+            (simulatorEnabled ? virtualOnly && sim.Enabled && receiverMode == SimulatorConfig.ReceiverTest.Normal :
+                !sim.Enabled && tractorFixed && Feedback.LiveFix is { FixQuality: 4 } observed &&
+                (_clock()-observed.ReceivedUtc).TotalSeconds is >= 0 and <= .5) &&
+            _path.Step(learning, true, config, track, passNumber, nominalOffset, nominalCurve,
+                Feedback.ProjectedSegment, driftedEasting, driftedNorthing, headingRad, pos.Speed,
+                Feedback.ImplementCrossTrackErrorMeters, Feedback.ProcessedUtc, roll, look, out _, out _)))
+            _path.Reset();
         // Calibration is the only simulator movement outside a predictive session.
         if (!selected && simulatorEnabled && virtualOnly && !lost && preview is { Seconds: < 0 })
         {
@@ -236,15 +261,20 @@ public sealed class PassiveGuidanceService : IDisposable
         var fix = simulatorEnabled ? simulatedFix : Feedback.LiveFix;
         _recordFix = Feedback.HasValidImplementError ? Feedback.ObservedFix : fix;
         _mode = !Active ? (Feedback.HasValidImplementError ? "Monitoring" : "Off") : testing || simulatorEnabled && preview is { Seconds: < 0 }
-            ? "Calibration" : selected ? "Predictive" : "Monitoring";
+            ? "Calibration" : fallback ? "Predictive" : selected ? "Combined" : "Monitoring";
         var snapshot = new PassiveDiagnostics(feedback, prediction, draftOffset,
             fix == null || fix.FixQuality == 0 ? -1 : Math.Max(0, (_clock() - fix.ReceivedUtc).TotalMilliseconds),
             fix?.RollDegrees, Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-            OffsetLimited: selected && Active && draftOffset != 0 && _path.OffsetLimited);
+            OffsetLimited: selected && Active && draftOffset != 0 && (fallback ? _baseline.OffsetLimited : _path.OffsetLimited),
+            Learn: sim.LearningFit, Pivot: _path.Fit.Pivot, Level: _path.Fit.Level, Slope: _path.Fit.Slope,
+            Tracking: _path.Fit.Tracking, Rate: fallback ? _baseline.CurrentRate : _path.Rate, FitRoll: roll, Baseline: fallback,
+            HasLevel: _path.Fit.HasLevel, HasSlope: _path.Fit.HasSlope);
         lock (_snapshotGate) _last = snapshot;
         return draftOffset;
     }
 }
 
 public readonly record struct PassiveDiagnostics(double Feedback, double Prediction, double Target,
-    double AgeMs, double? Roll, double ElapsedMs, string? RecordingStatus = null, bool Recording = false, bool OffsetLimited = false);
+    double AgeMs, double? Roll, double ElapsedMs, string? RecordingStatus = null, bool Recording = false, bool OffsetLimited = false,
+    bool Learn = false, double Pivot = 0, double Level = 0, double Slope = 0, double Tracking = 0,
+    double Rate = 0, double FitRoll = 0, bool HasLevel = false, bool HasSlope = false, bool Baseline = false);

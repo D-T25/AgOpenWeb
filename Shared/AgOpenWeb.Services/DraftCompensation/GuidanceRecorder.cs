@@ -116,7 +116,8 @@ public sealed class GuidanceRecorder
         "model_tool_e_m,model_tool_n_m,hitch_e_m,hitch_n_m,tractor_xte_m,implement_xte_m,implement_valid," +
         "steer_command_deg,steer_actual_deg,feedback_m,preview_m,target_m,passive_ms," +
         "drawbar_m,hitch_length_m,behind_m,tool_offset_m,antenna_forward_m,antenna_right_m,antenna_height_m," +
-        "aggressiveness_pct,max_correction_m,curve_compensation,calibration_matches,tractor_response_s,tractor_right_s,tractor_left_s,recovery_right_s,recovery_left_s,calibration_phase";
+        "aggressiveness_pct,max_correction_m,curve_compensation,calibration_matches,tractor_response_s,tractor_right_s,tractor_left_s,recovery_right_s,recovery_left_s,calibration_phase," +
+        "learning,pivot_fit_m,level_fit_m,slope_fit_m_per_deg,tracking_fit_m2,target_rate_mps,fit_roll_deg,offset_limited";
 
     internal static string Csv(in Sample row)
     {
@@ -139,7 +140,8 @@ public sealed class GuidanceRecorder
             g?.SteerAngle,row.ActualSteer,d.Feedback,d.Prediction,d.Target,d.ElapsedMs,
             row.Tow,row.Hitch,row.Behind,row.Offset,row.AntennaForward,row.AntennaRight,row.AntennaHeight,
             row.Gain,row.Maximum,row.Curves,row.CalibrationMatches,c?.Seconds,c?.RightDriftSeconds,c?.LeftDriftSeconds,
-            c?.RightRecovery,c?.LeftRecovery,row.CalibrationPhase
+            c?.RightRecovery,c?.LeftRecovery,row.CalibrationPhase,d.Learn,d.Pivot>0?d.Pivot:null,d.HasLevel?d.Level:null,
+            d.HasSlope?d.Slope:null,d.Pivot>0?d.Tracking:null,d.Rate,d.FitRoll,d.OffsetLimited
         };
         return string.Join(",",values.Select(v => v is double n && !double.IsFinite(n)
             ? "" : Convert.ToString(v,CultureInfo.InvariantCulture)));

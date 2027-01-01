@@ -13,6 +13,24 @@ namespace AgOpenWeb.Services.DraftCompensation;
 /// <summary>Host-loop commands and results for passive guidance. Never called by the GPS worker.</summary>
 public static class PassiveHost
 {
+    public static void FitCommand(ConfigurationStore config, string action)
+    {
+        var sim = config.Simulator;
+        if (config.Tool.ContinuousDraftEnabled || !config.Tool.PassiveMaster ||
+            sim.Preview is { Seconds: < 0 } || sim.LiveTest is { Seconds: < 0 }) return;
+        if (action == "clearFit")
+        {
+            sim.LearningFit = false;
+            sim.WorkingFitSession = null;
+        }
+        else if (action == "learnFit")
+        {
+            sim.WorkingFitSession = new object();
+            sim.LearningFit = true;
+        }
+        else if (action == "holdFit") sim.LearningFit = false;
+    }
+
     public static void WheelOff(ConfigurationStore config)
     {
         config.Tool.ContinuousDraftEnabled = false;
@@ -28,6 +46,7 @@ public static class PassiveHost
         var tool = config.Tool;
         if (!tool.PassiveMaster || live == sim.Enabled || tool.ContinuousDraftEnabled ||
             sim.LiveTest is { Seconds: < 0 } || sim.Preview is { Seconds: < 0 }) return;
+        sim.LearningFit = false;
         tool.ContinuousDraftEnabled = true;
         SelectPredictive(config, live);
         if (sim.Predictive is not { } session || !ReferenceEquals(session.Arm, tool.CapturePassiveArm()))
@@ -69,6 +88,11 @@ public static class PassiveHost
                 else DrillCalibration.Request(config, arg);
                 break;
             case "sim.drill":
+                if (arg == "slope")
+                {
+                    sim.Drill = new(-5,6,100,2,true);
+                    return;
+                }
                 static bool Number(string text, out double value) =>
                     double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
                     && double.IsFinite(value);

@@ -192,6 +192,13 @@ window.RemoteTransport = {
             passiveData.recordStatus = str();
           }
           if (passiveData) passiveData.offsetLimited = o < dv.byteLength && !!u8();
+          if (passiveData && dv.byteLength - o >= 25) {
+            const fitFlags = u8();
+            Object.assign(passiveData, {
+            learning: !!(fitFlags & 1), baseline: !!(fitFlags & 2), pivot: f32(), level: f32(), slope: f32(),
+            tracking: f32(), rate: f32(), fitRoll: f32()
+            });
+          }
           handlers.onTick && handlers.onTick({
             sceneVersion, pose, fix, sections, crossTrackError, guidanceActive, lineLabel,
             activeTrackName: atn.length ? atn : null, tool, op, roll, tools,

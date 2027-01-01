@@ -65,8 +65,11 @@ public class SimulatorConfig : SettingsObject
     }
 
     // Session-only, read as one immutable snapshot by the tool position writer.
-    public sealed record DrillScenario(double BiasCm, double WaveCm, double PeriodMeters, double ResponseSeconds);
+    public sealed record DrillScenario(double BiasCm, double WaveCm, double PeriodMeters, double ResponseSeconds, bool SlopeTest = false);
     public volatile DrillScenario? Drill;
+    public volatile float DrillRollDegrees;
+    public volatile object? WorkingFitSession;
+    public volatile bool LearningFit;
     public enum ReceiverTest { Normal, Noise, Delay, Lost }
     public volatile ReceiverTest DrillReceiver;
     public const int TestRight = -2, Recentering = -3, TestLeft = -4;
@@ -86,7 +89,13 @@ public class SimulatorConfig : SettingsObject
         get => _enabled;
         set
         {
-            if (value != _enabled) ClearLiveSession();
+            if (value != _enabled)
+            {
+                ClearLiveSession();
+                WorkingFitSession = null;
+                LearningFit = false;
+                DrillRollDegrees = 0;
+            }
             if (!value) ResetDrill();
             SetProperty(ref _enabled, value);
         }

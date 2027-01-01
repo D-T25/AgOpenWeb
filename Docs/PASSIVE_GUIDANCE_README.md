@@ -1,6 +1,6 @@
 # Passive Implement Guidance
 
-**Active branch** · [D-T25/AgOpenWeb · experiment/passive-bend-correction](https://github.com/D-T25/AgOpenWeb/tree/experiment/passive-bend-correction)
+**Active branch** · [D-T25/AgOpenWeb · experiment/combined-implement-guidance](https://github.com/D-T25/AgOpenWeb/tree/experiment/combined-implement-guidance)
 
 Passive guidance keeps the selected pass fixed. It moves the tractor's steering target
 sideways as needed to bring a trailing implement back onto the pass. The controller does
@@ -10,7 +10,67 @@ not steer the implement directly.
 > Live calibration steers the tractor. [Predictive feedback](#predictive-feedback)
 > requires a matching live calibration. The T wheel starts and stops correction.
 
-## Forecast and adaptive correction
+## Combined implement guidance
+
+This experimental branch changes both SIM and live steering. The tests below are
+synthetic. They do not establish field safety. Keep hardware steering isolated
+during simulator testing. Unexpected pass changes and AutoSteer dropouts remain
+unresolved. The offset cap applies to a target, not the tractor footprint.
+
+### Try it in SIM
+
+1. Enable SIM and keep simulator control of steering hardware off. Select a
+   trailing tool with accurate hitch, working point and antenna dimensions.
+   In **Tool Configuration → Passive**, enable the master and Curve Compensation.
+2. Select a straight pass and engage AutoSteer. Leave T off. The normal
+   response calibration is separate. Run it on Level if needed.
+3. For an immediate comparison without fitting, tap T. SIM uses the combined
+   controller with profile lengths until it has measurements. With the same
+   track and speed, use Record Guidance Test for each run.
+4. For a working fit, turn T off. In **Working calibration · this session** press
+   **Learn** once. Keep the drill down. Select **SIM → Drill → Slope test ±6°**.
+   It applies a repeatable -5 cm bias and 6 cm sinusoid over 100 m with 2 s lag.
+   The roll input is synthetic. Drive at least two full cycles on a straight.
+   Both slope signs need 10 m of qualifying data at 2° or more. Alternatively
+   10 m near level estimates only the constant bias.
+5. To fit turning length and tractor tracking, use Level and Apply drift,
+   then drive steady left and right arcs with T off and learning still active.
+   Aim for a 40–60 m radius and at least 50 m of steady travel each way.
+   Each side requires 10 m of usable arc after settling. The first 15 m and
+   changing curvature are excluded. A displayed pivot replaces the profile
+   pivot only in the controller. Tool placement and coverage are unchanged.
+6. **Hold** freezes the estimates. T also freezes them and starts correction.
+   Repeat the same disturbance and route. Learn starts over. Clear discards
+   the session fit. SIM and live do not exchange fits. Changing rig, steering
+   settings, receiver offsets or source invalidates the fit. Restarting clears it.
+
+The T-wheel remains the only passive engagement control. Working calibration
+collects only with T off and AutoSteer on. The operator must keep the implement
+working during learning. No automatic lift detection or GNSS epoch pairing was
+added. The standard simulator does not reproduce the field plant used in the
+[separate test harness](../Tools/implement-study/README.md).
+
+### Live input and fallback
+
+The existing live response calibration, RTK, fresh fix, geometry, forward travel,
+turn and engagement checks still apply. Live uses the prior predictive controller
+when level bias has not been learned, or on a curve when the pivot has not
+been learned. The status and recording identify the fallback. An unlearned
+roll coefficient contributes zero. Learning is session-only and is not a
+replacement for live response calibration. The recording includes fit values,
+roll used by the fit, current target rate and offset warning.
+
+The combined law previews curvature at pursuit distance minus half the effective
+turning length. It subtracts measured tractor curve bias, then applies learned
+level and slope offsets. A bounded integral works over three turning lengths at
+100% aggressiveness. It waits 15 m, with fading temporary feedback during
+acquisition. The target rate is 0.762 m divided by the longer of response time
+and turning length divided by speed, capped at 0.35 m/s. The operator maximum
+offset is a separate limit. Sudden slope reversals are still a weak point.
+
+## Previous controller and fallback
+
+### Forecast and adaptive correction
 
 This experimental branch changes **both simulator and live steering**. Keep physical
 steering isolated for simulator evaluation. The higher target rates have no field

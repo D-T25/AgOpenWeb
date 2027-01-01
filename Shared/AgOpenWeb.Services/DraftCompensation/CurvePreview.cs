@@ -26,7 +26,16 @@ internal static class CurvePreview
         double heading, double speed, double lookAhead, double response, double tow, double hitch, double behind,
         int projectedSegment = -1)
     {
-        if (path.Count < 3 || tow < .5 || speed < .7 || response < 0) return 0;
+        if (speed < .7 || response < 0) return 0;
+        double k = Curvature(path, closed, east, north, heading, tow, lookAhead,
+            Math.Min(speed*response, lookAhead + tow) - .65*tow, projectedSegment);
+        return Geometry(k, tow, hitch, behind);
+    }
+
+    internal static double Curvature(IReadOnlyList<Vec3> path, bool closed, double east, double north,
+        double heading, double tow, double lookAhead, double lead, int projectedSegment)
+    {
+        if (path.Count < 3 || tow < .5 || !double.IsFinite(lead)) return 0;
         int count = closed ? path.Count : path.Count - 1;
         int nearest = -1;
         double best = double.PositiveInfinity, along = 0, dot = 0;
@@ -90,8 +99,7 @@ internal static class CurvePreview
         }
 
         double span = Math.Clamp(Math.Max(tow*.65, lookAhead*.5), 2, 15);
-        double lead = Math.Min(speed*response, lookAhead + tow);
-        double station = Math.Sign(dot) * (lead - .65*tow);
+        double station = Math.Sign(dot) * lead;
         if (!Sample(station-span, out var p) || !Sample(station, out var q)
             || !Sample(station+span, out var r)) return 0;
         double ax=q.Easting-p.Easting, ay=q.Northing-p.Northing;
@@ -99,7 +107,11 @@ internal static class CurvePreview
         double denominator = Math.Sqrt((ax*ax+ay*ay)*(bx*bx+by*by)*
             ((ax+bx)*(ax+bx)+(ay+by)*(ay+by)));
         if (denominator < 1e-6 || ax*bx+ay*by <= 0) return 0;
-        double k = 2*(ay*bx-ax*by)/denominator; // positive right, in stored pass order
+        return 2*(ay*bx-ax*by)/denominator; // positive right, in stored pass order
+    }
+
+    internal static double Geometry(double k, double tow, double hitch, double behind)
+    {
         // Concentric steady-state paths: Rtractor² = Rwork² + tow² - hitch² - behind².
         double delta = tow*tow - hitch*hitch - behind*behind;
         double ratio = 1 + k*k*delta;

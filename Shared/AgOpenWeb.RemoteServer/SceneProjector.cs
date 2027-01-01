@@ -28,7 +28,7 @@ public sealed class SceneProjector : System.IDisposable
         if (sim.Predictive is { } selection && selection.Live != sim.Enabled &&
             ReferenceEquals(selection.Arm, _config.Tool.CapturePassiveArm()))
         {
-            string mode = selection.Live ? "Predictive live" : "Predictive SIM";
+            string mode = selection.Live ? "Combined live" : "Combined SIM";
             string path = _config.Tool.CurveCompensation ? "calculated path" : "feedback only";
             return new(selection.Calibration?.Seconds ?? 0, 0, $"{mode} · {path}");
         }

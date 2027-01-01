@@ -739,13 +739,24 @@ public static class WireCodec
         w.Write((float)(t.Passive.Roll ?? double.NaN));
         w.Write((float)t.Passive.ElapsedMs);
         w.Write((byte)t.ReceiverTest);
-        if (!string.IsNullOrEmpty(t.Passive.RecordingStatus))
+        bool fit = t.Passive.Learn || t.Passive.HasLevel || t.Passive.Pivot > 0 || t.Passive.Rate > 0;
+        if (fit || !string.IsNullOrEmpty(t.Passive.RecordingStatus))
         {
             w.Write(t.Passive.Recording);
             WriteStr(w, t.Passive.RecordingStatus);
         }
-        // Optional final byte, after the optional recording block.
-        if (t.Passive.OffsetLimited) w.Write(true);
+        // Older clients can ignore the extension after the warning flag.
+        if (fit || t.Passive.OffsetLimited) w.Write(t.Passive.OffsetLimited);
+        if (fit)
+        {
+            w.Write((byte)((t.Passive.Learn ? 1 : 0) | (t.Passive.Baseline ? 2 : 0)));
+            w.Write((float)t.Passive.Pivot);
+            w.Write((float)(t.Passive.HasLevel ? t.Passive.Level : double.NaN));
+            w.Write((float)(t.Passive.HasSlope ? t.Passive.Slope : double.NaN));
+            w.Write((float)t.Passive.Tracking);
+            w.Write((float)t.Passive.Rate);
+            w.Write((float)t.Passive.FitRoll);
+        }
         return ms.ToArray();
     }
 
